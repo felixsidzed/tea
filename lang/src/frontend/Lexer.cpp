@@ -246,7 +246,7 @@ namespace tea::frontend {
 					tea::string buffer;
 					while (*pos != '"') {
 						if (!*pos)
-							ctx.diag.error({ fsrc, line, startCol }, 1000, "unterminated string");
+							ctx.diag.error({ fsrc, line, startCol }, ErrorCode::UnterminatedStringLiteral, "unterminated string");
 						if (*pos == '\\')
 							buffer += unescape(pos);
 						else
@@ -263,19 +263,19 @@ namespace tea::frontend {
 					pos++;
 					char value = 0;
 					if (!*pos)
-						ctx.diag.error({ fsrc, line, startCol }, 1000, "unterminated char");
+						ctx.diag.error({ fsrc, line, startCol }, ErrorCode::UnterminatedStringLiteral, "unterminated char");
 					if (*pos == '\\')
 						value = unescape(pos);
 					else
 						value = *pos;
 					pos++; col++;
 					if (*pos != '\'')
-						ctx.diag.error({ fsrc, line, startCol }, 1001, "bad char literal");
+						ctx.diag.error({ fsrc, line, startCol }, ErrorCode::InvalidCharacter, "bad char literal");
 					tokens.emplace(TokenKind::Char, 0, tea::string(&value, 1), line, startCol);
 				} break;
 
 				default:
-					ctx.diag.error({ fsrc, startCol, line }, 1001, "unexpected character '%c'", *pos);
+					ctx.diag.error({ fsrc, startCol, line }, ErrorCode::InvalidCharacter, "unexpected character '%c'", *pos);
 					break;
 				}
 			}

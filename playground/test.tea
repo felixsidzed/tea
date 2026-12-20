@@ -4,9 +4,9 @@ using "std/memory";
 public func main() -> int
 	var file = io::openf("LICENSE", 5);
 
-	var buffer: char* = (char*)memory::talloc(file.size());
+	var buffer = (char*)memory::talloc(file.size());
 	file.read(buffer, file.size());
-	io::print((string)buffer);
+	io::print(buffer);
 
 	file.close();
 	memory::tteardown();

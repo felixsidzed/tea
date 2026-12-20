@@ -8,7 +8,6 @@
 #include "frontend/Analyzer.h"
 
 #include "backends/LLVMLowering.h"
-#include "backends/LuauLowering.h"
 
 namespace tea {
 	void compile(
@@ -46,10 +45,8 @@ namespace tea {
 		std::unique_ptr<tea::backend::Lowering> lowering = nullptr;
 		if (backendName == "llvm") {
 			lowering = std::make_unique<tea::backend::LLVMLowering>(ctx);
-		} else if (backendName == "luau") {
-			lowering = std::make_unique<tea::backend::LuauLowering>(ctx);
 		} else {
-			ctx.diag.fatal(TEA_NO_SOURCELOC, 0, "unknown backend '%s'", backendName.c());
+			ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::MissingArgument, "unknown backend '%s'", backendName.c());
 			return;
 		}
 
@@ -57,10 +54,10 @@ namespace tea {
 		if (target.empty()) {
 			target = supportedTargets[0];
 		} else if (!supportedTargets.find(target)) {
-			ctx.diag.fatal(TEA_NO_SOURCELOC, 1, "the backend '%s' doesn't support the target '%s'", backendName.c(), target.c());
+			ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::InvalidArgument, "the backend '%s' doesn't support the target '%s'", backendName.c(), target.c());
 			return;
 		} else {
-			ctx.diag.fatal(TEA_NO_SOURCELOC, 0, "missing target");
+			ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::MissingArgument, "missing target");
 			return;
 		}
 

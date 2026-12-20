@@ -78,13 +78,13 @@ namespace tea {
 				mir::Function* f = module->getNamedFunction(literal->value);
 				if (f) {
 					if (!flags.has(EmissionFlags::Callee) && f->hasAttribute(mir::FunctionAttribute::Inline))
-						ctx.diag.fatal({ fsrc, literal->line, literal->column }, 4002, "inlined functions may only be called");
+						ctx.diag.fatal({ fsrc, literal->line, literal->column }, ErrorCode::BadStatement, "inlined functions may only be called");
 					return f;
 				}
 			}
 
 			if (flags.has(EmissionFlags::Constant))
-				ctx.diag.fatal({ fsrc, literal->line, literal->column }, 4003, "value is not a constant expression");
+				ctx.diag.fatal({ fsrc, literal->line, literal->column }, ErrorCode::NonConstantExpression, "value is not a constant expression");
 
 			{
 				mir::Global* g = module->getNamedGlobal(literal->value);
@@ -139,12 +139,12 @@ namespace tea {
 				}
 			}
 
-			ctx.diag.fatal({ fsrc, literal->line, literal->column }, 4004, "use of undefined symbol '%s'", literal->value.c());
+			ctx.diag.fatal({ fsrc, literal->line, literal->column }, ErrorCode::UndefinedSymbol, "use of undefined symbol '%s'", literal->value.c());
 		} break;
 
 		case AST::ExprKind::Call: {
 			if (flags.has(EmissionFlags::Constant))
-				ctx.diag.fatal({ fsrc, node->line, node->column }, 4003, "value is not a constant expression");
+				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::NonConstantExpression, "value is not a constant expression");
 
 			const AST::CallNode* call = (const AST::CallNode*)node;
 			mir::Value* callee = emitExpression(call->callee.get(), EmissionFlags::Callee);
@@ -254,7 +254,7 @@ namespace tea {
 			mir::Value* rhs = emitExpression(be->rhs.get());
 
 			if (flags.has(EmissionFlags::Constant) && (lhs->kind != mir::ValueKind::Constant || rhs->kind != mir::ValueKind::Constant))
-				ctx.diag.fatal({ fsrc, node->line, node->column }, 4003, "value is not a constant expression");
+				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::NonConstantExpression, "value is not a constant expression");
 
 			switch (node->getEKind()) {
 			case AST::ExprKind::Add:
@@ -282,7 +282,7 @@ namespace tea {
 			mir::Value* rhs = emitExpression(be->rhs.get());
 
 			if (flags.has(EmissionFlags::Constant) && (lhs->kind != mir::ValueKind::Constant || rhs->kind != mir::ValueKind::Constant))
-				ctx.diag.fatal({ fsrc, node->line, node->column }, 4003, "value is not a constant expression");
+				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::NonConstantExpression, "value is not a constant expression");
 
 			if (lhs->type->isFloat() || rhs->type->isFloat()) {
 				mir::FCmpPredicate pred;
@@ -315,7 +315,7 @@ namespace tea {
 			bool isRef = false;
 			mir::Value* ref = emitExpression(((AST::UnaryExprNode*)node)->value.get(), EmissionFlags::None, &isRef);
 			if (!isRef)
-				ctx.diag.fatal({ fsrc, node->line, node->column }, 4002, "cannot reference value");
+				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "cannot reference value");
 
 			return ref;
 		} break;
@@ -346,7 +346,7 @@ namespace tea {
 		case AST::ExprKind::Cast: {
 			mir::Value* val = emitExpression(((AST::UnaryExprNode*)node)->value.get());
 			if (flags.has(EmissionFlags::Constant) && val->kind != mir::ValueKind::Constant)
-				ctx.diag.fatal({ fsrc, node->line, node->column }, 4003, "value is not a constant expression");
+				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::NonConstantExpression, "value is not a constant expression");
 			return builder.cast(val, node->type, "");
 		} break;
 
@@ -393,7 +393,7 @@ namespace tea {
 			mir::Value* rhs = emitExpression(assign->rhs.get());
 
 			if (!isRef || lhs->type->constant)
-				ctx.diag.fatal({ fsrc, node->line, node->column }, 4005, "cannot assign to a value of type '%s'", lhs->type->str().c());
+				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "cannot assign to a value of type '%s'", lhs->type->str().c());
 
 			if (assign->extraOp != 0) {
 				mir::Value* cur = builder.load(lhs, "");
@@ -403,7 +403,7 @@ namespace tea {
 				case TokenKind::Div: rhs = builder.arithm(mir::OpCode::Div, cur, rhs, ""); break;
 				case TokenKind::Star: rhs = builder.arithm(mir::OpCode::Mul, cur, rhs, ""); break;
 				default:
-					ctx.diag.fatal({ fsrc, node->line, node->column }, 4005, "invalid compound operator in assigment");
+					ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "invalid compound operator in assigment");
 				}
 			}
 
@@ -422,7 +422,7 @@ namespace tea {
 			mir::Value* rhs = emitExpression(be->rhs.get());
 
 			if (flags.has(EmissionFlags::Constant) && (lhs->kind != mir::ValueKind::Constant || rhs->kind != mir::ValueKind::Constant))
-				ctx.diag.fatal({ fsrc, node->line, node->column }, 4003, "value is not a constant expression");
+				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::NonConstantExpression, "value is not a constant expression");
 
 			switch (node->getEKind()) {
 			case AST::ExprKind::Band: return builder.binop(mir::OpCode::And, lhs, rhs, "");
@@ -436,14 +436,14 @@ namespace tea {
 
 		case AST::ExprKind::FieldIndex: {
 			if (flags.has(EmissionFlags::Constant))
-				ctx.diag.fatal({ fsrc, node->line, node->column }, 4003, "value is not a constant expression");
+				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::NonConstantExpression, "value is not a constant expression");
 
 			const AST::BinaryExprNode* be = (const AST::BinaryExprNode*)node;
 
 			bool isRef = false;
 			mir::Value* lhs = emitExpression(be->lhs.get(), EmissionFlags::None, &isRef);
 			if (!isRef)
-				ctx.diag.fatal({ fsrc, be->line, be->column }, 2002, "cannot index a value of type '%s'", lhs->type->str().c());
+				ctx.diag.fatal({ fsrc, be->line, be->column }, ErrorCode::UnableToDeduceType, "cannot index a value of type '%s'", lhs->type->str().c());
 
 			const tea::string& name = ((const AST::LiteralNode*)be->rhs.get())->value;
 
@@ -473,7 +473,7 @@ namespace tea {
 		} break;
 
 		default:
-			ctx.diag.fatal({ fsrc, node->line, node->column }, 4002, "unknown expression %d", node->extra);
+			ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "unknown expression %d", node->extra);
 			TEA_UNREACHABLE();
 		}
 

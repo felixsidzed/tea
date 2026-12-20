@@ -8,7 +8,7 @@ namespace tea {
 
 	std::unique_ptr<mir::Module> CodeGen::emit(uint32_t fsrc_, const AST::Tree& tree, const Options& options) {
 		if (module || builder.block)
-			ctx.diag.fatal(TEA_NO_SOURCELOC, 4000, "code generation attempted to invoke itself recursively");
+			ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::InternalError, "code generation attempted to invoke itself recursively");
 		fsrc = fsrc_;
 
 		module = std::make_unique<mir::Module>(ctx, "[module]");
@@ -44,7 +44,7 @@ namespace tea {
 
 				if (!builder.block->getTerminator()) {
 					if (func->returnType->kind != TypeKind::Void)
-						ctx.diag.fatal({ fsrc, func->line, func->column }, 4001, "control reaches end of non-void function '%s'", func->name.c());
+						ctx.diag.fatal({ fsrc, func->line, func->column }, ErrorCode::ControlFlowError, "control reaches end of non-void function '%s'", func->name.c());
 					else {
 						if (func->hasAttribute(AST::FunctionAttribute::NoReturn)) builder.unreachable();
 						else builder.ret(nullptr);
@@ -83,12 +83,12 @@ namespace tea {
 				switch ((AST::GlobalAttribute)attr->extra) {
 				case AST::GlobalAttribute::Module:
 					if (attr->params.size != 1) {
-						ctx.diag.fatal({ fsrc, node->line, node->column }, 2003, "too much or not enough parameters in @!module attribute");
+						ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::ModuleImportError, "too much or not enough parameters in @!module attribute");
 						break;
 					}
 
 					if (attr->params[0]->getEKind() != AST::ExprKind::String) {
-						ctx.diag.fatal({ fsrc, node->line, node->column }, 2003, "the first parameter must be a constant string");
+						ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::ModuleImportError, "the first parameter must be a constant string");
 						break;
 					}
 
@@ -96,12 +96,12 @@ namespace tea {
 					break;
 
 				default:
-					ctx.diag.fatal({ fsrc, node->line, node->column }, 4002, "unknown root statement %d", node->kind);
+					ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "unknown root statement %d", node->kind);
 				}
 			} break;
 
 			default:
-				ctx.diag.fatal({ fsrc, node->line, node->column }, 4002, "unknown root statement %d", node->kind);
+				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "unknown root statement %d", node->kind);
 			}
 		}
 

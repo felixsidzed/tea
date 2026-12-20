@@ -35,7 +35,7 @@ namespace tea {
 
 				if (!builder.block->getTerminator()) {
 					if (method->returnType->kind != TypeKind::Void)
-						ctx.diag.fatal({ fsrc, method->line, method->column }, 4001, "control reaches end of non-void function '%s'", method->name.c());
+						ctx.diag.fatal({ fsrc, method->line, method->column }, ErrorCode::ControlFlowError, "control reaches end of non-void function '%s'", method->name.c());
 					else {
 						if (f->hasAttribute(AST::FunctionAttribute::NoReturn)) builder.unreachable();
 						else builder.ret(nullptr);

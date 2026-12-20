@@ -3,6 +3,7 @@
 #include <filesystem>
 
 #include "core/map.h"
+#include "core/tea.h"
 
 namespace fs = std::filesystem;
 
@@ -48,7 +49,7 @@ namespace tea::args {
 			} else if (*arg == '-') {
 				if (!strcmp(arg, "-o")) {
 					if (++i >= argc)
-						ctx.diag.fatal(TEA_NO_SOURCELOC, 0, "missing output file after '%s'", arg);
+						ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::MissingArgument, "missing output file after '%s'", arg);
 					args.outFile = argv[i];
 				}
 				//else if (!strcmp(arg, "-c")) // TODO
@@ -56,7 +57,7 @@ namespace tea::args {
 
 				else if (!strcmp(arg, "-t") || !strcmp(arg, "--triple")) {
 					if (++i >= argc)
-						ctx.diag.fatal(TEA_NO_SOURCELOC, 0, "missing triple after '%s'", arg);
+						ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::MissingArgument, "missing triple after '%s'", arg);
 					args.triple = argv[i];
 				}
 				else if (!strcmp(arg, "-v") || !strcmp(arg, "--verbose"))
@@ -67,27 +68,27 @@ namespace tea::args {
 
 				else if (!strcmp(arg, "-I")) {
 					if (++i >= argc)
-						ctx.diag.fatal(TEA_NO_SOURCELOC, 0, "missing import path after '%s'", arg);
+						ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::MissingArgument, "missing import path after '%s'", arg);
 					args.importLookup.emplace(argv[i]);
 				}
 				else if (!strcmp(arg, "-f") || !strcmp(arg, "--flag")) {
 					if (++i >= argc)
-						ctx.diag.fatal(TEA_NO_SOURCELOC, 0, "missing flag after '%s'", arg);
+						ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::MissingArgument, "missing flag after '%s'", arg);
 
 					if (auto* it = name2flag.find(argv[i]))
 						args.flags |= *it;
 					else
-						ctx.diag.error(TEA_NO_SOURCELOC, 1, "invalid flag: '%s'", argv[i]);
+						ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::InvalidArgument, "invalid flag: '%s'", argv[i]);
 
 				} else
-					ctx.diag.error(TEA_NO_SOURCELOC, 1, "invalid argument at %d: '%s'", i, arg);
+					ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::InvalidArgument, "invalid argument at %d: '%s'", i, arg);
 
 			} else
 				args.inputs.emplace(argv[i]);
 		}
 
 		if (args.inputs.empty())
-			ctx.diag.fatal(TEA_NO_SOURCELOC, 0, "no input files");
+			ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::MissingArgument, "no input files");
 
 		if (args.outFile)
 			fs::create_directories(fs::path(args.outFile.c()).parent_path());

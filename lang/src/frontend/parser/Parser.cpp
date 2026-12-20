@@ -101,7 +101,7 @@ namespace tea::frontend {
 					}
 
 					if (mfsrc == tea::badid) {
-						ctx.diag.error({ fsrc, _line, _column }, 2003, "failed to import module '%s': failed to open file", moduleName.c());
+						ctx.diag.error({ fsrc, _line, _column }, ErrorCode::ModuleImportError, "failed to import module '%s': failed to open file", moduleName.c());
 						break;
 					}
 
@@ -119,12 +119,12 @@ namespace tea::frontend {
 							if (node->extra == (uint32_t)AST::GlobalAttribute::Module) {
 								// TODO: move attribute param checking to here
 								if (attr->params.size != 1) {
-									ctx.diag.error({ mfsrc, node->line, node->column }, 2003, "too much or not enough parameters in @!module attribute");
+									ctx.diag.error({ mfsrc, node->line, node->column }, ErrorCode::ModuleImportError, "too much or not enough parameters in @!module attribute");
 									break;
 								}
 
 								if (attr->params[0]->getEKind() != AST::ExprKind::String) {
-									ctx.diag.error({ mfsrc, node->line, node->column }, 2003, "the first parameter must be a constant string");
+									ctx.diag.error({ mfsrc, node->line, node->column }, ErrorCode::ModuleImportError, "the first parameter must be a constant string");
 									break;
 								}
 
@@ -134,7 +134,7 @@ namespace tea::frontend {
 							}
 						} else if (auto fi = AST::nodecast<AST::FunctionImportNode>(node)) {
 							if (!mns) {
-								ctx.diag.error({ mfsrc, node->line, node->column }, 2003, "missing @!module attribute");
+								ctx.diag.error({ mfsrc, node->line, node->column }, ErrorCode::ModuleImportError, "missing @!module attribute");
 								break;
 							}
 
@@ -143,7 +143,7 @@ namespace tea::frontend {
 							continue;
 						} else if (auto fn = AST::nodecast<AST::FunctionNode>(node)) {
 							if (!mns) {
-								ctx.diag.error({ mfsrc, node->line, node->column }, 2003, "missing @!module attribute");
+								ctx.diag.error({ mfsrc, node->line, node->column }, ErrorCode::ModuleImportError, "missing @!module attribute");
 								break;
 							}
 
@@ -152,14 +152,14 @@ namespace tea::frontend {
 							tree->emplace(std::move(node));
 						} else if (auto _ = AST::nodecast<AST::ClassNode>(node)) {
 							if (!mns) {
-								ctx.diag.error({ mfsrc, node->line, node->column }, 2003, "missing @!module attribute");
+								ctx.diag.error({ mfsrc, node->line, node->column }, ErrorCode::ModuleImportError, "missing @!module attribute");
 								break;
 							}
 
 							tree->emplace(std::move(node));
 							continue;
 						} /*else // why? // to like subscribe and hit that bell eat sleep reproduce // its so u can import source files ##Fuckheaders
-							ctx.diag.error({ mfsrc, node->line, node->column }, 2003, "invalid statement in module", moduleName.c());*/
+							ctx.diag.error({ mfsrc, node->line, node->column }, ErrorCode::ModuleImportError, "invalid statement in module", moduleName.c());*/
 					}
 				} break;
 
@@ -251,12 +251,12 @@ namespace tea::frontend {
 					else if (auto it = name2gvAttr.find(attrName))
 						gvAttr |= (uint32_t)*it;
 					else
-						ctx.diag.error({ fsrc, cur->line, cur->column }, 2001, "'%s' is not a valid attribute", attrName.c());
+						ctx.diag.error({ fsrc, cur->line, cur->column }, ErrorCode::InvalidTokenTypeAttr, "'%s' is not a valid attribute", attrName.c());
 				} else {
 					if (auto it = name2globalAttr.find(attrName))
 						globalAttr |= (uint32_t)*it;
 					else
-						ctx.diag.error({ fsrc, cur->line, cur->column }, 2001, "'%s' is not a valid attribute", attrName.c());
+						ctx.diag.error({ fsrc, cur->line, cur->column }, ErrorCode::InvalidTokenTypeAttr, "'%s' is not a valid attribute", attrName.c());
 				}
 
 				if (cur->kind == TokenKind::Lpar) {
@@ -287,7 +287,7 @@ namespace tea::frontend {
 	}
 
 	void Parser::unexpected() {
-		ctx.diag.fatal({ fsrc, cur->line, cur->column }, 2000, "unexpected token '%s'", cur->text.c());
+		ctx.diag.fatal({ fsrc, cur->line, cur->column }, ErrorCode::UnexpectedToken, "unexpected token '%s'", cur->text.c());
 	}
 
 	bool Parser::match(TokenKind kind) {
@@ -328,7 +328,7 @@ namespace tea::frontend {
 				tree->emplace(std::move(node));
 
 			if (match(TokenKind::EndOfFile))
-				ctx.diag.fatal({ fsrc, cur->line, cur->column }, 2000, "unexpected EOF (did you forget to close a function?)");
+				ctx.diag.fatal({ fsrc, cur->line, cur->column }, ErrorCode::UnexpectedToken, "unexpected EOF (did you forget to close a block?)");
 		}
 	};
 	std::unique_ptr<AST::Node> Parser::parseStat() {
@@ -479,7 +479,7 @@ namespace tea::frontend {
 			const tea::string& typeName = parseType();
 			returnType = ctx.types.get(typeName);
 			if (!returnType)
-				ctx.diag.error({ fsrc, cur->line, cur->column }, 2001, "undefined type '%s'", typeName.c());
+				ctx.diag.error({ fsrc, cur->line, cur->column }, ErrorCode::InvalidTokenTypeAttr, "undefined type '%s'", typeName.c());
 		}
 
 		auto node = mknode(AST::FunctionNode, vis, cc, name, params, returnType, vararg);
@@ -506,7 +506,7 @@ namespace tea::frontend {
 			const tea::string& typeName = parseType();
 			type = ctx.types.get(typeName);
 			if (!type) {
-				ctx.diag.error({ fsrc, cur->line, cur->column }, 2001, "undefined type '%s'", typeName.c());
+				ctx.diag.error({ fsrc, cur->line, cur->column }, ErrorCode::InvalidTokenTypeAttr, "undefined type '%s'", typeName.c());
 				return nullptr;
 			}
 		}
@@ -517,7 +517,7 @@ namespace tea::frontend {
 		consume(TokenKind::Semicolon);
 
 		if (!type && !initializer) {
-			ctx.diag.error({ fsrc, cur->line, cur->column }, 2002, "can't deduce a type without an initializer");
+			ctx.diag.error({ fsrc, cur->line, cur->column }, ErrorCode::UnableToDeduceType, "can't deduce a type without an initializer");
 			return nullptr;
 		}
 
@@ -541,7 +541,7 @@ namespace tea::frontend {
 		const tea::string& typeName = parseType();
 		Type* returnType = ctx.types.get(typeName);
 		if (!returnType)
-			ctx.diag.error({ fsrc, cur->line, cur->column }, 2001, "undefined type '%s'", typeName.c());
+			ctx.diag.error({ fsrc, cur->line, cur->column }, ErrorCode::InvalidTokenTypeAttr, "undefined type '%s'", typeName.c());
 
 		auto node = mknode(AST::FunctionImportNode, cc, name, params, returnType, vararg);
 		consume(TokenKind::Semicolon);
@@ -567,7 +567,7 @@ namespace tea::frontend {
 			const tea::string& typeName = parseType();
 			Type* type = ctx.types.get(typeName);
 			if (!type)
-				ctx.diag.error({ fsrc, cur->line, cur->column }, 2001, "undefined type '%s'", typeName.c());
+				ctx.diag.error({ fsrc, cur->line, cur->column }, ErrorCode::InvalidTokenTypeAttr, "undefined type '%s'", typeName.c());
 
 			result.emplace(type, consume(TokenKind::Identf).text);
 			if (match(TokenKind::Rpar))
@@ -905,7 +905,7 @@ namespace tea::frontend {
 			const tea::string& typeName = parseType();
 			type = ctx.types.get(typeName);
 			if (!type)
-				ctx.diag.error({ fsrc, cur->line, cur->column }, 2001, "undefined type '%s'", typeName.c());
+				ctx.diag.error({ fsrc, cur->line, cur->column }, ErrorCode::InvalidTokenTypeAttr, "undefined type '%s'", typeName.c());
 		}
 
 		std::unique_ptr<AST::ExpressionNode> initializer = nullptr;
@@ -913,7 +913,7 @@ namespace tea::frontend {
 			initializer = parseExpression();
 
 		if (!type && !initializer)
-			ctx.diag.error({ fsrc, cur->line, cur->column }, 2002, "can't deduce a type without an initializer");
+			ctx.diag.error({ fsrc, cur->line, cur->column }, ErrorCode::UnableToDeduceType, "can't deduce a type without an initializer");
 
 		return mknode(AST::VariableNode, name, type, std::move(initializer));
 	}

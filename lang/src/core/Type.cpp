@@ -340,8 +340,12 @@ namespace tea {
 				if (!a->params[i]->equals(b->params[i]))
 					return false;
 			return a->extra == b->extra;
-		} else if (kind == TypeKind::Struct && other->kind == TypeKind::Struct)
+		} else if (kind == TypeKind::Struct && other->kind == TypeKind::Struct) 
 			return false;
+		else if (kind == TypeKind::String && other->kind == TypeKind::Pointer)
+			return other->getElementType()->kind == TypeKind::Char;
+		else if (other->kind == TypeKind::String && kind == TypeKind::Pointer)
+			return getElementType()->kind == TypeKind::Char;
 		return kind == other->kind;
 	}
 }

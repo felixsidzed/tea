@@ -1,4 +1,5 @@
 #include "frontend/Analyzer.h"
+#include "core/tea.h"
 #include "frontend/AST.h"
 
 #define pushscope() scope = scopeHistory.emplace()
@@ -66,7 +67,7 @@ namespace tea::frontend {
 					}
 
 					if (sig.size() != plist->size) {
-						ctx.diag.fatal({ fsrc, func->line, func->column }, 3002, "argument count mismatch in attribute, expected %u, got %u", sig.size(), plist->size);
+						ctx.diag.fatal({ fsrc, func->line, func->column }, ErrorCode::ArgumentCountMismatch, "argument count mismatch in attribute, expected %u, got %u", sig.size(), plist->size);
 						break;
 					}
 
@@ -74,7 +75,7 @@ namespace tea::frontend {
 						const TypeKind& expected = sig.begin()[i];
 						const Type* got = visitExpression(plist->operator[](i).get());
 						if (got->kind != expected) {
-							ctx.diag.error({ fsrc, func->line, func->column }, 3003,
+							ctx.diag.error({ fsrc, func->line, func->column }, ErrorCode::TypeMismatch,
 								"(attribute argument #%u) expected type %s, got %s",
 								i + 1, strtypekind(expected), got->str().c()
 							);
@@ -128,7 +129,7 @@ namespace tea::frontend {
 				Type* initType = visitExpression(gv->initializer.get());
 				if (gv->type) {
 					if (!gv->type->equals(initType))
-						ctx.diag.error({ fsrc, gv->line, gv->column }, 3003,
+						ctx.diag.error({ fsrc, gv->line, gv->column }, ErrorCode::TypeMismatch,
 							"global variable initializer type (%s) doesn't match variable type (%s)",
 							initType->str().c(), gv->type->str().c()
 						);
@@ -153,7 +154,7 @@ namespace tea::frontend {
 				}
 
 				if (sig.size() != attr->params.size) {
-					ctx.diag.error({ fsrc, attr->line, attr->column }, 3002, "argument count mismatch, expected %u, got %u", sig.size(), attr->params.size);
+					ctx.diag.error({ fsrc, attr->line, attr->column }, ErrorCode::ArgumentCountMismatch, "argument count mismatch, expected %u, got %u", sig.size(), attr->params.size);
 					break;
 				}
 
@@ -161,7 +162,7 @@ namespace tea::frontend {
 					const TypeKind& expected = sig.begin()[i];
 					const Type* got = visitExpression(attr->params[i].get());
 					if (got->kind != expected) {
-						ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+						ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 							"(argument #%u) expected type %s, got %s",
 							i + 1, strtypekind(expected), got->str().c()
 						);
@@ -206,7 +207,7 @@ namespace tea::frontend {
 			if (!func->returnType)
 				func->returnType = returnedType;
 			else if (!func->returnType->equals(returnedType))
-				ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 					"return type mismatch, expected '%s', got '%s'",
 					func->returnType->str().c(), returnedType->str().c()
 				);
@@ -241,7 +242,7 @@ namespace tea::frontend {
 
 		case AST::NodeKind::LoopInterrupt:
 			if (!inLoop)
-				ctx.diag.error({ fsrc, node->line, node->column }, 3005,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::BadStatement,
 					"cannot '%s' outside of a loop",
 					node->extra ? "continue" : "break"
 				);
@@ -287,7 +288,7 @@ namespace tea::frontend {
 					if (!isCallee && type->kind == TypeKind::Function)
 						type = ctx.types.Pointer(type);
 				} else
-					ctx.diag.error({ fsrc, node->line, node->column }, 3005, "use of undefined symbol '%s'", name.c());
+					ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::UndefinedSymbol, "use of undefined symbol '%s'", name.c());
 			}
 		} break;
 
@@ -296,7 +297,7 @@ namespace tea::frontend {
 			type = visitExpression(call->callee.get(), true);
 
 			if (type->kind != TypeKind::Function)
-				ctx.diag.error({ fsrc, call->line, call->column }, 3003,
+				ctx.diag.error({ fsrc, call->line, call->column }, ErrorCode::TypeMismatch,
 					"cannot call a value of non-function type '%s'",
 					type->str().c()
 				);
@@ -309,7 +310,7 @@ namespace tea::frontend {
 					nargs++;
 
 				if ((ftype->extra && ftype->params.size > nargs) || (!ftype->extra && ftype->params.size != nargs))
-					ctx.diag.error({ fsrc, node->line, node->column }, 3002,
+					ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::ArgumentCountMismatch,
 						"argument count mismatch, expected%s %u, got %u",
 						ftype->extra ? " atleast" : "",
 						ftype->params.size, nargs
@@ -326,7 +327,7 @@ namespace tea::frontend {
 						Type* paramType = pparams[i];
 
 						if (!argType->equals(paramType))
-							ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+							ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 								"(argument #%u) expected type %s, got %s",
 								i, paramType->str().c(), argType->str().c()
 							);
@@ -347,13 +348,13 @@ namespace tea::frontend {
 			Type* rhsType = visitExpression(be->rhs.get());
 
 			if (!lhsType->equals(rhsType))
-				ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 					"type mismatch ('%s' vs '%s') in operator '%s'",
 					lhsType->str().c(), rhsType->str().c(),
 					binExprName[(uint32_t)node->getEKind() - (uint32_t)AST::ExprKind::Add]
 				);
 			else if (!lhsType->isNumeric() && !lhsType->isFloat())
-				ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 					"operator '%s' cannot be used with non-numeric type '%s'",
 					binExprName[(uint32_t)node->getEKind() - (uint32_t)AST::ExprKind::Add],
 					lhsType->str().c()
@@ -376,13 +377,13 @@ namespace tea::frontend {
 			Type* rhsType = visitExpression(be->rhs.get());
 
 			if (!lhsType->equals(rhsType))
-				ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 					"type mismatch ('%s' vs '%s') in operator '%s'",
 					lhsType->str().c(), rhsType->str().c(),
 					binExprName[(uint32_t)node->getEKind() - (uint32_t)AST::ExprKind::Add]
 				);
 			else if (!lhsType->isNumeric())
-				ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 					"operator '%s' cannot be used with non-numeric type '%s'",
 					binExprName[(uint32_t)node->getEKind() - (uint32_t)AST::ExprKind::Add],
 					lhsType->str().c()
@@ -398,7 +399,7 @@ namespace tea::frontend {
 		case AST::ExprKind::Deref: {
 			Type* valueType = visitExpression(((AST::UnaryExprNode*)node)->value.get());
 			if (valueType->kind != TypeKind::Pointer)
-				ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 					"cannot dereference non-pointer type '%s'",
 					valueType->str().c()
 				);
@@ -409,7 +410,7 @@ namespace tea::frontend {
 		case AST::ExprKind::Not: {
 			Type* valueType = visitExpression(((AST::UnaryExprNode*)node)->value.get());
 			if (!valueType->isNumeric() && !valueType->isFloat() && valueType->kind != TypeKind::Pointer)
-				ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 					"operator '!' cannot be applied to type '%s'",
 					valueType->str().c()
 				);
@@ -419,7 +420,7 @@ namespace tea::frontend {
 		case AST::ExprKind::Cast: {
 			Type* rtype = visitExpression(((AST::UnaryExprNode*)node)->value.get());
 			if (node->type->kind == TypeKind::Struct)
-				ctx.diag.error({ fsrc, node->line, node->column }, 3005,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::BadStatement,
 					"cannot cast '%s' to '%s'",
 					rtype->str().c(), node->type->str().c()
 				);
@@ -434,13 +435,13 @@ namespace tea::frontend {
 			Type* rtype = visitExpression(be->rhs.get());
 
 			if (!ltype->isIndexable())
-				ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 					"cannot index a value of type '%s'",
 					ltype->str().c()
 				);
 
 			if (!rtype->isNumeric())
-				ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 					"array indicies must be integers",
 					rtype->str().c()
 				);
@@ -452,7 +453,7 @@ namespace tea::frontend {
 			AST::ArrayNode* arr = (AST::ArrayNode*)node;
 
 			if (arr->values.empty())
-				ctx.diag.error({ fsrc, node->line, node->column }, 3005, "cannot create an empty array");
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "cannot create an empty array");
 			else {
 				Type* elementType = nullptr;
 				for (const auto& val : arr->values) {
@@ -461,7 +462,7 @@ namespace tea::frontend {
 						elementType = valType;
 
 					if (valType && !valType->equals(elementType))
-						ctx.diag.error({ fsrc, node->line, node->column }, 3003, "array element types don't match");
+						ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch, "array element types don't match");
 				}
 				type = ctx.types.Array(elementType, arr->values.size);
 			}
@@ -473,7 +474,7 @@ namespace tea::frontend {
 			type = visitExpression(assign->lhs.get());
 			Type* rhsType = visitExpression(assign->rhs.get());
 			if (!rhsType->equals(type))
-				ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 					"can't assign a value of type '%s' to '%s'",
 					type->str().c(), rhsType->str().c()
 				);
@@ -490,13 +491,13 @@ namespace tea::frontend {
 			Type* rhsType = visitExpression(be->rhs.get());
 
 			if (!lhsType->equals(rhsType))
-				ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 					"type mismatch ('%s' vs '%s') in operator '%s'",
 					lhsType->str().c(), rhsType->str().c(),
 					bitwiseExprName[(uint32_t)node->getEKind() - (uint32_t)AST::ExprKind::Band]
 				);
 			else if (!lhsType->isNumeric() && !lhsType->isFloat())
-				ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 					"operator '%s' cannot be used with non-numeric type '%s'",
 					binExprName[(uint32_t)node->getEKind() - (uint32_t)AST::ExprKind::Add],
 					lhsType->str().c()
@@ -512,7 +513,7 @@ namespace tea::frontend {
 			const tea::string& name = ((AST::LiteralNode*)be->rhs.get())->value;
 
 			if (ltype->kind != TypeKind::Struct)
-				ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 					"cannot index a value of type '%s'",
 					ltype->str().c()
 				);
@@ -548,7 +549,7 @@ namespace tea::frontend {
 				i++;
 			}
 
-			ctx.diag.error({ fsrc, node->line, node->column }, 3006,
+			ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::NotAMember,
 				"'%s' is not a valid member of '%s'",
 				name.c(), ltype->str().c()
 			);
@@ -571,7 +572,7 @@ namespace tea::frontend {
 
 		if (node->type) {
 			if (!node->type->equals(initType)) {
-				ctx.diag.error({ fsrc, node->line, node->column }, 3003,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 					"variable initializer type (%s) doesn't match variable type (%s)",
 					initType->str().c(), node->type->str().c()
 				);
@@ -580,7 +581,7 @@ namespace tea::frontend {
 			if (initType)
 				node->type = initType;
 			else {
-				ctx.diag.error({ fsrc, node->line, node->column }, 3004,
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::UnableToDeduceType,
 					"variable '%s' declared without a type or initializer",
 					node->name.c()
 				);

@@ -82,10 +82,28 @@ namespace tea {
 	};
 
 	constexpr CompilerFlags operator|(CompilerFlags::Flag a, CompilerFlags::Flag b) {
-		return CompilerFlags((CompilerFlags::Flag)(
-			(uint8_t)a | (uint8_t)b
-		));
+		return CompilerFlags((CompilerFlags::Flag)((uint8_t)a | (uint8_t)b));
 	}
+
+	enum class ErrorCode : uint32_t {
+		MissingArgument,
+		InvalidArgument,
+		UnableToOpenFile,
+		UnterminatedStringLiteral,
+		InvalidCharacter,
+		UnexpectedToken,
+		InvalidTokenTypeAttr,
+		UnableToDeduceType,
+		ModuleImportError,
+		UndefinedSymbol,
+		ArgumentCountMismatch,
+		TypeMismatch,
+		BadStatement,
+		NotAMember,
+		ControlFlowError,
+		NonConstantExpression,
+		InternalError
+	};
 
 	void compile(
 		tea::Context& ctx, uint32_t fsrc,

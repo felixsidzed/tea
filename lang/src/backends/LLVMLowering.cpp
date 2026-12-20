@@ -100,14 +100,14 @@ namespace tea::backend {
 
 		LLVMTargetRef T = nullptr;
 		if (LLVMGetTargetFromTriple(triple.c(), &T, &err))
-			ctx.diag.fatal(TEA_NO_SOURCELOC, 5000, "%s", err);
+			ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::InternalError, "%s", err);
 		LLVMTargetMachineRef TM = LLVMCreateTargetMachine(
 			T, triple.c(),
 			"", "",
 			LLVMCodeGenLevelDefault, LLVMRelocDefault, LLVMCodeModelDefault
 		);
 		if (!TM)
-			ctx.diag.fatal(TEA_NO_SOURCELOC, 5000, "failed to create target machine");
+			ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::InternalError, "failed to create target machine");
 
 		for (const auto& g : module->body) {
 			switch (g->kind) {
@@ -128,7 +128,7 @@ namespace tea::backend {
 		
 		if (LLVMVerifyModule(M, LLVMReturnStatusAction, &err)) {
 			if (options.dumpModule) LLVMDumpModule(M);
-			ctx.diag.fatal(TEA_NO_SOURCELOC, 5000, "lowering failed: %s", err);
+			ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::InternalError, "lowering failed: %s", err);
 		}
 
 		if (options.optLevel > 0) {
@@ -142,7 +142,7 @@ namespace tea::backend {
 
 		
 		if (LLVMTargetMachineEmitToFile(TM, M, options.outfile, LLVMObjectFile, &err))
-			ctx.diag.fatal(TEA_NO_SOURCELOC, 5000, "lowering failed: %s", err);
+			ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::InternalError, "lowering failed: %s", err);
 
 		LLVMDisposeModule(M);
 		LLVMDisposeTargetMachine(TM);
@@ -486,7 +486,7 @@ namespace tea::backend {
 				break;
 
 			default:
-				ctx.diag.fatal(TEA_NO_SOURCELOC, 5000, "cannot lower unknown opcode %d", insn.op);
+				ctx.diag.fatal(TEA_NO_SOURCELOC, ErrorCode::InternalError, "cannot lower unknown opcode %d", insn.op);
 			}
 			
 			if (result && insn.result->kind == mir::ValueKind::Instruction)

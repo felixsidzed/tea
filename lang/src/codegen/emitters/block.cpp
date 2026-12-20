@@ -161,7 +161,7 @@ namespace tea {
 			} break;
 
 			default:
-				ctx.diag.fatal({ fsrc, node->line, node->column }, 4002, "unknown statement %d", node->kind);
+				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "unknown statement %d", node->kind);
 			}
 		}
 

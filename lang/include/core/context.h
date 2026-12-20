@@ -52,13 +52,13 @@ namespace tea {
 		template <typename... Args> void warn(SourceLoc loc, tea::string msg, Args&&... args) {
 			addFormatted(loc, 0, msg, DiagSeverity::Warning, std::forward<Args>(args)...);
 		}
-		template <typename... Args> void error(SourceLoc loc, uint32_t ecode, tea::string msg, Args&&... args) {
+		template <typename... Args> void error(SourceLoc loc, ErrorCode ecode, tea::string msg, Args&&... args) {
 			hasError = true;
-			addFormatted(loc, ecode, msg, DiagSeverity::Error, std::forward<Args>(args)...);
+			addFormatted(loc, (uint32_t)ecode, msg, DiagSeverity::Error, std::forward<Args>(args)...);
 		}
-		template <typename... Args> void fatal(SourceLoc loc, uint32_t ecode, tea::string msg, Args&&... args) {
+		template <typename... Args> void fatal(SourceLoc loc, ErrorCode ecode, tea::string msg, Args&&... args) {
 			hasError = true;
-			addFormatted(loc, ecode, msg, DiagSeverity::Fatal, std::forward<Args>(args)...);
+			addFormatted(loc, (uint32_t)ecode, msg, DiagSeverity::Fatal, std::forward<Args>(args)...);
 			throw std::exception();
 		}
 
