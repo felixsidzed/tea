@@ -1,0 +1,17 @@
+// Auto-generated
+@!module("io")
+
+class File
+	public var handle: long;
+	public import func size() -> unsigned long;
+	public import func seek(int offset, int whence) -> long;
+	public import func read(char* buf, unsigned long n) -> unsigned long;
+	public import func write(string data, unsigned long n) -> unsigned long;
+	public import func close() -> void;
+end
+
+import func print(string s) -> void;
+
+import func printch(const char ch) -> void;
+
+import func openf(string path, int mode) -> File;

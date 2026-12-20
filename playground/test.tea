@@ -1,7 +1,14 @@
-using "io";
+using "std/io";
+using "std/memory";
 
 public func main() -> int
-	io::print("Hello, World!\n");
+	var file = io::openf("LICENSE", 5);
 
+	var buffer: char* = (char*)memory::talloc(file.size());
+	file.read(buffer, file.size());
+	io::print((string)buffer);
+
+	file.close();
+	memory::tteardown();
 	return 0;
 end

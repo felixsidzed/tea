@@ -1,0 +1,18 @@
+// Auto-generated
+@!module("memory")
+
+import func hfree(void* ptr) -> void;
+
+import func halloc(unsigned long n) -> void*;
+
+import func hrealloc(void* ptr, unsigned long nsize) -> void*;
+
+import func tteardown() -> void;
+
+import func talloc(unsigned long n) -> void*;
+
+import func set(void* dest, unsigned char src, unsigned long n) -> void;
+
+import func copy(void* dest, const void* src, unsigned long n) -> void;
+
+import func compare(const void* p1, const void* p2, unsigned long n) -> int;

@@ -1,0 +1,67 @@
+[package]
+	name = "tea"
+	version = "0.1.0"
+	description = "Tea, pronounced /teə/, is a multi-backend, general-purpose programming language designed to be easy to understand while providing access to low-level features."
+	authors = ["felixsidzed"]
+	license = "MIT"
+	repository = "https://github.com/felixsidzed/tea"
+
+[bsquet]
+	jobs = 8
+	executor = "thread"
+	profile = "debug"
+	target = ""
+	depsDir = "deps"
+	outDir = "build/${profile.name}"
+	langs = []
+	verbose = false
+	quiet = false
+	default = "build"
+
+[profile.debug]
+	flags = ["-O2", "-g", "-Wall", "-Wextra", "-fcolor-diagnostics"]
+	defines = ["DEBUG", "TEA_VERSION=${package.version}"]
+
+[profile.release]
+	flags = ["-O2", "-Wall", "-Wextra", "-fcolor-diagnostics"]
+	defines = ["NDEBUG", "TEA_VERSION=${package.version}"]
+
+[target.lang]
+	lang = "c++"
+	type = "exe"
+	src = ["lang/src/**/*.cpp"]
+	exclude = []
+	include = ["lang/include"]
+	defines = []
+	libs = ["/usr/lib64/libLLVM.so"]
+	deps = []
+	needs = ["teastd"]
+	build = []
+	run = ["${out} -o build/other/test.o -O2 -I . -v playground/test.tea"]
+	options = { std = "c++20" }
+
+[target.teastd]
+	type = "lib"
+	lang = "c++"
+	src = ["teastd/src/**/*.cpp"]
+	exclude = []
+	include = ["teastd/include"]
+	defines = []
+	libs = []
+	deps = []
+	needs = []
+	build = []
+	run = []
+	hooks = { postbuild = [
+		"gcc -shared -o ${bsquet.outDir}/libteastd.so -Wl,--whole-archive ${out} -Wl,--no-whole-archive",
+		"rm -r std",
+		"mkdir std",
+		"python3 bindc2t.py teastd/include/lib std"
+	] }
+	options = { std = "c++20" }
+
+[target.teastd.profile.debug]
+	flags = ["-nostdlib", "-ffreestanding", "-fno-exceptions", "-fno-rtti"]
+
+[target.teastd.profile.release]
+	flags = ["-nostdlib", "-ffreestanding", "-fno-exceptions", "-fno-rtti"]
