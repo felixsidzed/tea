@@ -8,46 +8,62 @@
 
 namespace tea::frontend {
 	class Parser {
-		tea::Context& ctx;
-
-		uint32_t fsrc = 0;
-		const Token* cur = nullptr;
-		const Token* end = nullptr;
-
-		AST::Tree* tree = nullptr;
-		AST::FunctionNode* func = nullptr;
-		tea::vector<AST::Tree*> treeHistory;
-		tea::vector<std::unique_ptr<AST::AttributeNode>> attrStack;
-
 	public:
-		Parser(tea::Context& ctx) : ctx(ctx) {}
+		tea::Context& ctx;
+		
+		Lexer lexer;
+		uint32_t fsrc;
 
-		AST::Tree parse(const tea::vector<Token>& tokens, uint32_t fsrc);
+		Parser(tea::Context& ctx, uint32_t fsrc) : ctx(ctx), lexer(ctx, fsrc), fsrc(fsrc) {}
 
-	private:
-		void unexpected();
+		AST::Tree parse();
 
+	private: // just this once // ##Qol4life
+		AST::FunctionNode* func = nullptr;
+		tea::vector<std::unique_ptr<AST::AttributeNode>> pending;
+
+		const Token& cur() { return lexer.peek(); }
+		bool is(TokenKind kind) { return cur().kind == kind; }
+		bool is(KeywordKind kind) { return is(TokenKind::Keyword) && cur().extra == (uint32_t)kind; }
 		bool match(TokenKind kind);
 		bool match(KeywordKind kind);
+		Token consume(TokenKind kind);
+		Token consume(KeywordKind kind);
+		void unexpected();
 
-		const Token& consume(TokenKind kind);
-		const Token& consume(KeywordKind kind);
+		template<typename T, typename... Args>
+		static std::unique_ptr<T> make(const Token& at, Args&&... args) {
+			return std::make_unique<T>(std::forward<Args>(args)..., at.line, at.column);
+		}
+
+		void rejectAttrs();
+		void applyAttrs(AST::FunctionNode* node);
+		void applyAttrs(AST::GlobalVariableNode* node);
+		std::unique_ptr<AST::AttributeNode> parseAttr();
+		void invalidAttr(const AST::AttributeNode* attr);
+
+		void parseUsing(AST::Tree* tree);
+		void parseTopLevel(AST::Tree* tree);
+		std::unique_ptr<AST::ClassNode> parseClass();
+		std::unique_ptr<AST::VariableNode> parseVariable();
+		std::pair<bool, tea::vector<std::pair<Type*, tea::string>>> parseParams();
+		std::unique_ptr<AST::FunctionNode> parseFunction(AST::StorageClass vis, bool isImport);
+
+		Type* parseType();
+		bool isTypeStart();
 
 		std::unique_ptr<AST::Node> parseStat();
-		void parseBlock(const tea::vector<KeywordKind>& extraTerminators = {});
-		std::unique_ptr<AST::VariableNode> parseVariable(uint32_t _line, uint32_t _column);
+		std::unique_ptr<AST::IfNode> parseIf();
+		std::unique_ptr<AST::ForLoopNode> parseFor();
+		std::unique_ptr<AST::ExpressionNode> parseCondition();
+		KeywordKind parseBlock(AST::Tree* body, bool branches = false);
 
-		void parseFuncImport(uint32_t _line, uint32_t _column);
-		void parseFunc(AST::StorageClass vis, uint32_t _line, uint32_t _column);
-		std::unique_ptr<AST::GlobalVariableNode> parseGlobalVariable(AST::StorageClass vis, uint32_t _line, uint32_t _column);
-
-		std::pair<bool, tea::vector<std::pair<Type*, tea::string>>> parseParams();
-
-		tea::string parseType();
-
+		std::unique_ptr<AST::ExpressionNode> parseAtom();
+		std::unique_ptr<AST::ExpressionNode> parseEmbed(const AST::AttributeNode* attr);
 		std::unique_ptr<AST::ExpressionNode> parsePrimary(bool allowAssignments = true);
+		tea::vector<std::unique_ptr<AST::ExpressionNode>> parseList(TokenKind terminator);
 		std::unique_ptr<AST::ExpressionNode> parseExpression(bool allowAssignments = true);
-		std::unique_ptr<AST::ExpressionNode> parseRhs(int exprPrec, std::unique_ptr<AST::ExpressionNode> lhs);
+		std::unique_ptr<AST::ExpressionNode> parseRhs(int minPrec, std::unique_ptr<AST::ExpressionNode> lhs);
 	};
 
 } // tea::frontend

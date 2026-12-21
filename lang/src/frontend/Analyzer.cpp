@@ -50,7 +50,7 @@ namespace tea::frontend {
 				// TODO: specify which attribute
 				for (uint32_t attr = 0; attr < (uint32_t)AST::FunctionAttribute::_count; attr++) {
 					AST::ExpressionList* plist = func->attrParams.find((AST::FunctionAttribute)(1 << attr));
-					if (!(func->extra & (1 << attr)))
+					if (!(func->attrs & (1 << attr)))
 						continue;
 
 					AST::ExpressionList savemebenjaminnetanyahu;
@@ -88,6 +88,12 @@ namespace tea::frontend {
 				for (const auto& [ty, _] : func->params)
 					params.emplace(ty);
 
+				if (func->body.empty()) {
+					pushsym(func->name, ctx.types.Function(func->returnType, params, func->extra), false, true, false, func->vis == AST::StorageClass::Public, true);
+					func = nullptr;
+					break;
+				}
+
 				pushscope();
 				for (const auto& [ty, name] : func->params)
 					pushsym(name, ty, false, false, false, false, true);
@@ -103,24 +109,13 @@ namespace tea::frontend {
 					func->returnType = retty;
 				}
 
-				Type* ftype = ctx.types.Function(retty, params, func->vararg);
+				Type* ftype = ctx.types.Function(retty, params, func->extra);
 				scopeHistory[scopeHistory.size - 2].emplace(func->name, ftype, false, true, false, func->vis == AST::StorageClass::Public, true);
 
 				visitBlock(func->body);
 				popscope();
 
 				func = nullptr;
-			} break;
-
-			case AST::NodeKind::FunctionImport: {
-				AST::FunctionImportNode* fi = (AST::FunctionImportNode*)node.get();
-
-				tea::vector<Type*> params;
-				for (const auto& [ty, _] : fi->params)
-					params.emplace(ty);
-
-				Type* ftype = ctx.types.Function(fi->returnType, params, fi->vararg);
-				pushsym(fi->name, ftype, false, true, false, false, true);
 			} break;
 
 			case AST::NodeKind::GlobalVariable: {
@@ -520,34 +515,26 @@ namespace tea::frontend {
 
 			uint32_t i = 0;
 			AST::ClassNode* cls = *structMap.find(ltype);
-			for (const auto& member : cls->members) {
-				if (auto field = AST::nodecast<AST::GlobalVariableNode>(member); field && field->name == name) {
+			for (const auto& field : cls->fields) {
+				if (field->name == name) {
 					type = ltype->body[i];
-					node->type = type;
-					return type;
-
-				} else if (auto method = AST::nodecast<AST::FunctionNode>(member); method && method->name == name) {
-					tea::vector<Type*> params;
-					for (const auto& [ty, _] : method->params)
-						params.emplace(ty);
-
-					type = ctx.types.Function(method->returnType, params, method->vararg);
-					isMethodCall = true;
-					node->type = type;
-					return type;
-					
-				} else if (auto method = AST::nodecast<AST::FunctionImportNode>(member); method && method->name == name) {
-					tea::vector<Type*> params;
-					for (const auto& [ty, _] : method->params)
-						params.emplace(ty);
-
-					type = ctx.types.Function(method->returnType, params, method->vararg);
-					isMethodCall = true;
 					node->type = type;
 					return type;
 				}
 				i++;
 			}
+
+			for (const auto& method : cls->methods)
+				if (method->name == name) {
+					tea::vector<Type*> params;
+					for (const auto& [ty, _] : method->params)
+						params.emplace(ty);
+
+					type = ctx.types.Function(method->returnType, params, method->extra);
+					isMethodCall = true;
+					node->type = type;
+					return type;
+				}
 
 			ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::NotAMember,
 				"'%s' is not a valid member of '%s'",

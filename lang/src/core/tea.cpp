@@ -1,9 +1,8 @@
 #include "core/tea.h"
 
-#include "core/context.h"
-#include "mir/dump.h"
 #include "codegen.h"
-#include "frontend/Lexer.h"
+#include "mir/dump.h"
+#include "core/context.h"
 #include "frontend/Parser.h"
 #include "frontend/Analyzer.h"
 
@@ -17,12 +16,8 @@ namespace tea {
 	) {
 		clock_t start = clock();
 
-		const tea::vector<tea::frontend::Token>& tokens = tea::frontend::lex(ctx, fsrc);
-		if (ctx.diag.hasError)
-			return;
-
-		tea::frontend::Parser parser(ctx);
-		const tea::frontend::AST::Tree& ast = parser.parse(tokens, fsrc);
+		tea::frontend::Parser parser(ctx, fsrc);
+		const tea::frontend::AST::Tree& ast = parser.parse();
 		if (ctx.diag.hasError)
 			return;
 

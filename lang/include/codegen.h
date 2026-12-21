@@ -53,7 +53,7 @@ namespace tea {
 
 		mir::Builder builder;
 		std::unique_ptr<mir::Module> module = nullptr;
-		tea::vector<std::pair<Type*, tea::string>>* curParams = nullptr;
+		const tea::vector<std::pair<Type*, tea::string>>* curParams = nullptr;
 
 		tea::map<tea::string, Local> locals;
 		tea::umap<const StructType*, const AST::ClassNode*> structMap;
@@ -78,9 +78,8 @@ namespace tea {
 
 	private:
 		void emitBlock(const AST::Tree* tree);
-		void emitObject(const AST::ClassNode* node);
 		void emitVariable(const AST::VariableNode* node);
-		mir::Function* emitFunctionImport(const AST::FunctionImportNode* node);
+		mir::Function* emitFunction(const AST::FunctionNode* node, const tea::string& name);
 		mir::Value* emitExpression(const AST::ExpressionNode* expr, EmissionFlags flags = EmissionFlags::None, bool* asRef = nullptr);
 
 		mir::Value* expr2bool(mir::Value* pred);

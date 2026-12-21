@@ -448,28 +448,26 @@ namespace tea {
 			const tea::string& name = ((const AST::LiteralNode*)be->rhs.get())->value;
 
 			uint32_t i = 0;
-
 			const StructType* st = (const StructType*)lhs->type->getElementType();
 			const AST::ClassNode* cls = *structMap.find(st);
-			for (const auto& member : cls->members) {
-				if (auto field = AST::nodecast<AST::GlobalVariableNode>(member); field && field->name == name) {
+			for (const auto& field : cls->fields) {
+				if (field->name == name) {
 					mir::Value* val = builder.gep(lhs, module->constnum(i, 32), "");
 					if (asRef) {
 						*asRef = true;
 						return val;
 					} else
 						return builder.load(val, "");
-				} else if (auto method = AST::nodecast<AST::FunctionNode>(member); method && method->name == name) {
-					if (flags.has(EmissionFlags::Callee)) self = lhs;
-					if (asRef) *asRef = true;
-					return module->getNamedFunction(std::format("{}_{}", st->name, method->name).c_str());
-				} else if (auto method = AST::nodecast<AST::FunctionImportNode>(member); method && method->name == name) {
+				}
+				i++;
+			}
+
+			for (const auto& method : cls->methods)
+				if (method->name == name) {
 					if (flags.has(EmissionFlags::Callee)) self = lhs;
 					if (asRef) *asRef = true;
 					return module->getNamedFunction(std::format("{}_{}", st->name, method->name).c_str());
 				}
-				i++;
-			}
 		} break;
 
 		default:

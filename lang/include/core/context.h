@@ -32,10 +32,10 @@ namespace tea {
 		uint32_t loadVirtual(const tea::string& path, tea::string contents);
 
 		const tea::string& pathof(uint32_t id) const { return files[id].first; }
-		const tea::string& contentsof(uint32_t id) const { return files[id].second; }
+		const tea::string& contentsof(uint32_t id) const { return *files[id].second; }
 
 	private:
-		tea::vector<std::pair<tea::string, tea::string>> files;
+		tea::vector<std::pair<tea::string, std::unique_ptr<tea::string>>> files;
 	};
 
 	class Diagnostics {

@@ -11,7 +11,6 @@ namespace tea::frontend::AST {
 	enum class NodeKind: uint32_t {
 		Function, Return,
 		Expression, Call,
-		FunctionImport,
 		Variable, GlobalVariable,
 		If, Else, ElseIf,
 		WhileLoop, ForLoop, LoopInterrupt,
@@ -60,8 +59,7 @@ namespace tea::frontend::AST {
 		uint32_t line, column;
 
 		explicit Node(NodeKind kind, uint32_t line, uint32_t column, uint32_t extra = 0)
-			: kind(kind), extra(extra), line(line), column(column) {
-		}
+			: kind(kind), extra(extra), line(line), column(column) {}
 		virtual ~Node() = default;
 	};
 
@@ -73,8 +71,7 @@ namespace tea::frontend::AST {
 		Type* type;
 
 		ExpressionNode(ExprKind ekind, uint32_t line, uint32_t column)
-			: Node(NODE_KIND, line, column, (uint32_t)ekind), type(nullptr) {
-		}
+			: Node(NODE_KIND, line, column, (uint32_t)ekind), type(nullptr) {}
 
 		ExprKind getEKind() const { return (ExprKind)extra; }
 		void setEKind(ExprKind ekind) { extra = (uint32_t)ekind; }
@@ -84,8 +81,7 @@ namespace tea::frontend::AST {
 		tea::string value;
 
 		LiteralNode(ExprKind ekind, const tea::string& val, uint32_t line, uint32_t column)
-			: ExpressionNode(ekind, line, column), value(val) {
-		}
+			: ExpressionNode(ekind, line, column), value(val) {}
 	};
 
 	struct BinaryExprNode : ExpressionNode {
@@ -97,60 +93,57 @@ namespace tea::frontend::AST {
 			std::unique_ptr<ExpressionNode> lhs,
 			std::unique_ptr<ExpressionNode> rhs,
 			uint32_t line, uint32_t column
-		) : ExpressionNode(ekind, line, column), lhs(std::move(lhs)), rhs(std::move(rhs)) {
-		}
+		) : ExpressionNode(ekind, line, column), lhs(std::move(lhs)), rhs(std::move(rhs)) {}
 	};
 
 	// blame hypergamy
 	typedef tea::vector<std::unique_ptr<ExpressionNode>> ExpressionList;
 
+	template<typename E>
+	struct Attributed {
+		uint32_t attrs = 0;
+		tea::umap<E, ExpressionList> attrParams;
+
+		bool hasattr(E attr) const { return attrs & (uint32_t)attr; }
+		void addattr(E attr, ExpressionList&& params = {}) {
+			attrs |= (uint32_t)attr;
+			if (!params.empty())
+				attrParams[attr] = std::move(params);
+		}
+		const ExpressionList* getattrparams(E attr) const { return attrParams.find(attr); }
+	};
+
 	struct AttributeNode : Node {
 		static constexpr NodeKind NODE_KIND = NodeKind::Attribute;
 
+		tea::string name;
 		ExpressionList params;
 
-		AttributeNode(
-			uint32_t line, uint32_t column
-		) : Node(NODE_KIND, line, column) {}
+		AttributeNode(const tea::string& name, uint32_t line, uint32_t column)
+			: Node(NODE_KIND, line, column), name(name) {}
 	};
 
-	struct FunctionNode : Node {
+	struct FunctionNode : Node, Attributed<FunctionAttribute> {
 		static constexpr NodeKind NODE_KIND = NodeKind::Function;
 
-		CallingConvention cc;
+		CallingConvention cc = CallingConvention::Auto;
 		StorageClass vis;
-		bool vararg;
 		tea::string name;
 		Type* returnType;
 		tea::vector<std::pair<Type*, tea::string>> params;
-		tea::umap<FunctionAttribute, ExpressionList> attrParams;
 		tea::vector<std::unique_ptr<struct VariableNode>> variables;
 
-		Tree body;
+		Tree body; // empty for imports
 
 		FunctionNode(
 			StorageClass vis,
-			CallingConvention cc,
 			const tea::string& name,
 			const tea::vector<std::pair<Type*, tea::string>>& params,
 			Type* retType, bool vararg,
 			uint32_t line, uint32_t column
 		)
-			: Node(NODE_KIND, line, column),
-			cc(cc), vis(vis), vararg(vararg), name(name), returnType(retType), params(params) {
-		}
-
-		void clearAttributes() { extra = 0; };
-		void addAttribute(FunctionAttribute attr) { extra |= (uint32_t)attr; };
-		bool hasAttribute(FunctionAttribute attr) const { return extra & (uint32_t)attr; };
-		void removeAttribute(FunctionAttribute attr) { extra &= ~(uint32_t)attr; };
-
-		void addAttribute(FunctionAttribute attr, ExpressionList&& params) {
-			extra |= (uint32_t)attr;
-			if (!params.empty())
-				attrParams[attr] = std::move(params);
-		};
-		const ExpressionList* getAttrParams(FunctionAttribute attr) const { return attrParams.find(attr); }
+			: Node(NODE_KIND, line, column, vararg),
+			vis(vis), name(name), returnType(retType), params(params) {}
 	};
 
 	struct ReturnNode : Node {
@@ -159,8 +152,7 @@ namespace tea::frontend::AST {
 		std::unique_ptr<ExpressionNode> value;
 
 		ReturnNode(std::unique_ptr<ExpressionNode> value, uint32_t line, uint32_t column)
-			: Node(NODE_KIND, line, column), value(std::move(value)) {
-		}
+			: Node(NODE_KIND, line, column), value(std::move(value)) {}
 	};
 
 	struct CallNode : ExpressionNode {
@@ -172,40 +164,6 @@ namespace tea::frontend::AST {
 			ExpressionList&& args,
 			uint32_t _line, uint32_t _column
 		) : ExpressionNode(ExprKind::Call, _line, _column), callee(std::move(callee)), args(std::move(args)) {}
-	};
-
-	struct FunctionImportNode : Node {
-		static constexpr NodeKind NODE_KIND = NodeKind::FunctionImport;
-		
-		CallingConvention cc;
-		bool vararg;
-		tea::string name;
-		Type* returnType;
-		tea::vector<std::pair<Type*, tea::string>> params;
-		tea::umap<FunctionAttribute, ExpressionList> attrParams;
-
-		FunctionImportNode(
-			CallingConvention cc,
-			const tea::string& name,
-			const tea::vector<std::pair<Type*, tea::string>>& params,
-			Type* retType, bool vararg,
-			uint32_t line, uint32_t column
-		)
-			: Node(NODE_KIND, line, column),
-			cc(cc), vararg(vararg), name(name), returnType(retType), params(params) {
-		}
-
-		void clearAttributes() { extra = 0; };
-		void addAttribute(FunctionAttribute attr) { extra |= (uint32_t)attr; };
-		bool hasAttribute(FunctionAttribute attr) const { return extra & (uint32_t)attr; };
-		void removeAttribute(FunctionAttribute attr) { extra &= ~(uint32_t)attr; };
-
-		void addAttribute(FunctionAttribute attr, ExpressionList&& params) {
-			extra |= (uint32_t)attr;
-			if (!params.empty())
-				attrParams[attr] = std::move(params);
-		};
-		const ExpressionList* getAttrParams(FunctionAttribute attr) const { return attrParams.find(attr); }
 	};
 
 	struct VariableNode : Node {
@@ -221,8 +179,7 @@ namespace tea::frontend::AST {
 			std::unique_ptr<ExpressionNode> initializer,
 			uint32_t line, uint32_t column
 		)
-			: Node(NODE_KIND, line, column), name(name), type(type), initializer(std::move(initializer)) {
-		}
+			: Node(NODE_KIND, line, column), name(name), type(type), initializer(std::move(initializer)) {}
 	};
 
 	struct ElseNode : Node {
@@ -231,8 +188,7 @@ namespace tea::frontend::AST {
 		Tree body;
 
 		ElseNode(uint32_t line, uint32_t column)
-			: Node(NODE_KIND, line, column) {
-		}
+			: Node(NODE_KIND, line, column) {}
 	};
 
 	struct ElseIfNode : Node {
@@ -248,8 +204,7 @@ namespace tea::frontend::AST {
 			std::unique_ptr<struct ElseIfNode> next,
 			uint32_t line, uint32_t column
 		) : Node(NODE_KIND, line, column),
-			pred(std::move(pred)), next(std::move(next)) {
-		}
+			pred(std::move(pred)), next(std::move(next)) {}
 	};
 
 	struct IfNode : Node {
@@ -264,18 +219,16 @@ namespace tea::frontend::AST {
 		IfNode(
 			std::unique_ptr<ExpressionNode> pred,
 			uint32_t line, uint32_t column
-		) : Node(NODE_KIND, line, column), pred(std::move(pred)) {
-		}
+		) : Node(NODE_KIND, line, column), pred(std::move(pred)) {}
 	};
 
-	struct GlobalVariableNode : Node {
+	struct GlobalVariableNode : Node, Attributed<GVAttribute> {
 		static constexpr NodeKind NODE_KIND = NodeKind::GlobalVariable;
-		
+
 		tea::string name;
 		Type* type;
 		StorageClass vis;
 		std::unique_ptr<ExpressionNode> initializer;
-		tea::umap<GVAttribute, ExpressionList> attrParams;
 
 		GlobalVariableNode(
 			const tea::string& name,
@@ -285,20 +238,7 @@ namespace tea::frontend::AST {
 			uint32_t line, uint32_t column
 		)
 			: Node(NODE_KIND, line, column),
-			name(name), type(type), vis(vis), initializer(std::move(initializer)) {
-		}
-
-		void clearAttributes() { extra = 0; };
-		void addAttribute(GVAttribute attr) { extra |= (uint32_t)attr; };
-		bool hasAttribute(GVAttribute attr) const { return extra & (uint32_t)attr; };
-		void removeAttribute(GVAttribute attr) { extra &= ~(uint32_t)attr; };
-
-		void addAttribute(GVAttribute attr, ExpressionList&& params) {
-			extra |= (uint32_t)attr;
-			if (!params.empty())
-				attrParams[attr] = std::move(params);
-		};
-		const ExpressionList* getAttrParams(GVAttribute attr) const { return attrParams.find(attr); }
+			name(name), type(type), vis(vis), initializer(std::move(initializer)) {}
 	};
 
 	struct UnaryExprNode : ExpressionNode {
@@ -308,8 +248,7 @@ namespace tea::frontend::AST {
 			ExprKind ekind,
 			std::unique_ptr<ExpressionNode> value,
 			uint32_t line, uint32_t column
-		) : ExpressionNode(ekind, line, column), value(std::move(value)) {
-		}
+		) : ExpressionNode(ekind, line, column), value(std::move(value)) {}
 	};
 
 	struct WhileLoopNode : Node {
@@ -322,8 +261,7 @@ namespace tea::frontend::AST {
 		WhileLoopNode(
 			std::unique_ptr<ExpressionNode> pred,
 			uint32_t line, uint32_t column
-		) : Node(NODE_KIND, line, column), pred(std::move(pred)) {
-		}
+		) : Node(NODE_KIND, line, column), pred(std::move(pred)) {}
 	};
 
 	struct AssignmentNode : ExpressionNode {
@@ -336,8 +274,7 @@ namespace tea::frontend::AST {
 			std::unique_ptr<ExpressionNode> rhs,
 			uint32_t extraOp,
 			uint32_t line, uint32_t column
-		) : ExpressionNode(ExprKind::Assignment, line, column), lhs(std::move(lhs)), rhs(std::move(rhs)), extraOp(extraOp) {
-		}
+		) : ExpressionNode(ExprKind::Assignment, line, column), lhs(std::move(lhs)), rhs(std::move(rhs)), extraOp(extraOp) {}
 	};
 
 	struct ArrayNode : ExpressionNode {
@@ -346,8 +283,7 @@ namespace tea::frontend::AST {
 		ArrayNode(
 			ExpressionList&& values,
 			uint32_t line, uint32_t column
-		) : ExpressionNode(ExprKind::Array, line, column), values(std::move(values)) {
-		}
+		) : ExpressionNode(ExprKind::Array, line, column), values(std::move(values)) {}
 	};
 
 	struct ForLoopNode : Node {
@@ -364,22 +300,18 @@ namespace tea::frontend::AST {
 			std::unique_ptr<ExpressionNode> pred,
 			std::unique_ptr<ExpressionNode> step,
 			uint32_t line, uint32_t column
-		) : Node(NODE_KIND, line, column), var(std::move(var)), pred(std::move(pred)), step(std::move(step)) {
-		}
+		) : Node(NODE_KIND, line, column), var(std::move(var)), pred(std::move(pred)), step(std::move(step)) {}
 	};
 
 	struct ClassNode : Node {
 		static constexpr NodeKind NODE_KIND = NodeKind::Class;
-		
-		StructType* type;
-		tea::vector<std::unique_ptr<Node>> members;
 
-		ClassNode(
-			StructType* type,
-			tea::vector<std::unique_ptr<Node>>&& members,
-			uint32_t line, uint32_t column
-		) : Node(NODE_KIND, line, column), type(type), members(std::move(members)) {
-		}
+		StructType* type = nullptr;
+		tea::vector<std::unique_ptr<FunctionNode>> methods;
+		tea::vector<std::unique_ptr<GlobalVariableNode>> fields;
+
+		ClassNode(uint32_t line, uint32_t column)
+			: Node(NODE_KIND, line, column) {}
 	};
 
 	template<typename T>

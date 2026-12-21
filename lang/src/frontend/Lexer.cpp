@@ -3,9 +3,9 @@
 #include "core/tea.h"
 #include "core/context.h"
 
-#define pushtokex(t, v, l, e) tokens.emplace((t), (e), tea::string((v), (l)), line, startCol)
-#define pushtokv(t, v) pushtokex(t, v, pos - (v), 0)
-#define pushtok(t) pushtokex(t, pos, 1, 0)
+#define make(kind, text, extra) Token(kind, extra, text, startLine, startCol)
+#define slice(kind, extra) make(kind, tea::string(start, (uint32_t)(pos - start)), extra)
+#define op(kind, len) (advance(len), slice(kind, 0))
 
 static const char* keywords[] = {
 	"public", "private",
@@ -13,7 +13,6 @@ static const char* keywords[] = {
 	"if", "else", "elseif", "do", "while", "for", "break", "continue",
 	"func", "return", "end",
 	"var",
-	"__stdcall", "__fastcall", "__cdecl", "__auto",
 	"class"
 };
 
@@ -72,219 +71,155 @@ static char unescape(const char*& p) {
 
 namespace tea::frontend {
 
-	tea::vector<Token> lex(tea::Context& ctx, uint32_t fsrc) {
-		const tea::string& src = ctx.sources.contentsof(fsrc);
-
-		tea::vector<Token> tokens;
-		if (src.empty()) {
-			tokens.emplace(TokenKind::EndOfFile, 0, "", 0, 0);
-			return tokens;
-		}
-
-		uint32_t col = 1;
-		uint32_t startCol;
-		uint32_t line = 1;
-		const char* pos = src.c();
-
-		while (*pos > 0) {
-			startCol = col;
-			char c = *pos;
-			if (isspace(c)) {
-				if (c == '\n')
-					line++, col = 1;
-			}
-			else if (isalpha(c) || c == '_') {
-				unsigned int len = 0;
-				const char* start = pos;
-				while (*pos > 0 && (isalnum(*pos) || *pos == '_'))
-					pos++, len++, col++;
-
-				int i = 0;
-				if (isKeyword(start, len, &i))
-					pushtokex(TokenKind::Keyword, start, len, (uint32_t)i);
-				else
-					pushtokex(TokenKind::Identf, start, len, 0);
-				continue;
-			}
-			else if (isdigit(c) || (c == '-' && isdigit(*(pos + 1)))) {
-				const char* start = pos;
-
-				if (c == '-')
-					pos++, col++;
-
-				while (isdigit(*pos))
-					pos++, col++;
-
-				if (c == '0' && (*pos == 'x' || *pos == 'X')) {
-					pos += 2; col += 2;
-					while (isxdigit(*pos))
-						pos++, col++;
-					pushtokv(TokenKind::Int, start);
-					continue;
-				}
-
-				bool dot = false;
-				if (*pos == '.' && isdigit(*(pos + 1))) {
-					dot = true;
-					pos++, col++;
-					while (isdigit(*pos))
-						pos++, col++;
-				}
-
-				bool _float = false;
-				if ((*pos == 'f' || *pos == 'F') && dot) {
-					_float = true;
-					pos++, col++;
-				}
-
-				if (dot)
-					pushtokv(_float ? TokenKind::Float : TokenKind::Double, start);
-				else
-					pushtokv(TokenKind::Int, start);
-				continue;
-			}
-			else {
-				switch (c) {
-				case '(': pushtok(TokenKind::Lpar); break;
-				case ')': pushtok(TokenKind::Rpar); break;
-				case ';': pushtok(TokenKind::Semicolon); break;
-				case '+': pushtok(TokenKind::Add); break;
-				case '*': pushtok(TokenKind::Star); break;
-				case ',': pushtok(TokenKind::Comma); break;
-				case '.': pushtok(TokenKind::Dot); break;
-				case '[': pushtok(TokenKind::Lbrac); break;
-				case ']': pushtok(TokenKind::Rbrac); break;
-				case '~': pushtok(TokenKind::Tilde); break;
-				case '^': pushtok(TokenKind::Bxor); break;
-				case '@': pushtok(TokenKind::At); break;
-
-				case '-':
-					if (*(pos + 1) == '>') {
-						pushtokex(TokenKind::Arrow, pos, 2, 0);
-						pos++, col++;
-					}
-					else pushtok(TokenKind::Sub);
-					break;
-
-				case '/':
-					if (*(pos + 1) == '/') {
-						pos++, col++;
-						while (*pos && *pos != '\n') {
-							pos++, col++;
-						}
-						line++;
-					}
-					else pushtok(TokenKind::Div);
-					break;
-
-				case '=':
-					if (*(pos + 1) == '=') {
-						pushtokex(TokenKind::Eq, pos, 2, 0);
-						pos++, col++;
-					}
-					else pushtok(TokenKind::Assign);
-					break;
-
-				case '!':
-					if (*(pos + 1) == '=') {
-						pushtokex(TokenKind::Neq, pos, 2, 0);
-						pos++, col++;
-					}
-					else pushtok(TokenKind::Not);
-					break;
-
-				case '<':
-					if (*(pos + 1) == '=') {
-						pushtokex(TokenKind::Le, pos, 2, 0);
-						pos++, col++;
-					}
-					else if (*(pos + 1) == '<') {
-						pushtokex(TokenKind::Shl, pos, 2, 0);
-						pos++, col++;
-					}
-					else pushtok(TokenKind::Lt);
-					break;
-
-				case '>':
-					if (*(pos + 1) == '=') {
-						pushtokex(TokenKind::Ge, pos, 2, 0);
-						pos++, col++;
-					}
-					else if (*(pos + 1) == '>') {
-						pushtokex(TokenKind::Shr, pos, 2, 0);
-						pos++, col++;
-					}
-					else pushtok(TokenKind::Gt);
-					break;
-
-				case '&':
-					if (*(pos + 1) == '&') {
-						pushtokex(TokenKind::And, pos, 2, 0);
-						pos++, col++;
-					}
-					else pushtok(TokenKind::Amp);
-					break;
-
-				case '|':
-					if (*(pos + 1) == '|') {
-						pushtokex(TokenKind::Or, pos, 2, 0);
-						pos++, col++;
-					}
-					else pushtok(TokenKind::Bor);
-					break;
-
-				case ':':
-					if (*(pos + 1) == ':') {
-						pushtokex(TokenKind::Scope, pos, 2, 0);
-						pos++, col++;
-					}
-					else pushtokex(TokenKind::Colon, pos, 1, 0);
-					break;
-
-				case '"': {
-					pos++;
-					tea::string buffer;
-					while (*pos != '"') {
-						if (!*pos)
-							ctx.diag.error({ fsrc, line, startCol }, ErrorCode::UnterminatedStringLiteral, "unterminated string");
-						if (*pos == '\\')
-							buffer += unescape(pos);
-						else
-							buffer += *pos;
-						if (*pos++ == '\n')
-							col = 1, line++;
-						else
-							col++;
-					}
-					tokens.emplace(TokenKind::String, 0, buffer, line, startCol);
-				} break;
-
-				case '\'': {
-					pos++;
-					char value = 0;
-					if (!*pos)
-						ctx.diag.error({ fsrc, line, startCol }, ErrorCode::UnterminatedStringLiteral, "unterminated char");
-					if (*pos == '\\')
-						value = unescape(pos);
-					else
-						value = *pos;
-					pos++; col++;
-					if (*pos != '\'')
-						ctx.diag.error({ fsrc, line, startCol }, ErrorCode::InvalidCharacter, "bad char literal");
-					tokens.emplace(TokenKind::Char, 0, tea::string(&value, 1), line, startCol);
-				} break;
-
-				default:
-					ctx.diag.error({ fsrc, startCol, line }, ErrorCode::InvalidCharacter, "unexpected character '%c'", *pos);
-					break;
-				}
-			}
-
-			pos++; col++;
-		}
-
-		pushtok(TokenKind::EndOfFile);
-		return tokens;
+	Lexer::Lexer(tea::Context& ctx, uint32_t fsrc)
+		: ctx(ctx), fsrc(fsrc), src(ctx.sources.contentsof(fsrc)), pos(src) {
 	}
 
-}
+	const Token& Lexer::peek(uint32_t n) {
+		while (count <= n)
+			ahead[count++] = lex();
+		return ahead[n];
+	}
+
+	Token Lexer::next() {
+		peek();
+		Token token = std::move(ahead[0]);
+		ahead[0] = std::move(ahead[1]);
+		count--;
+		return token;
+	}
+
+	void Lexer::advance(uint32_t n) {
+		while (n--) {
+			if (*pos++ == '\n')
+				line++, column = 1;
+			else
+				column++;
+		}
+	}
+
+	void Lexer::skipbutt() {
+		while (true) {
+			if (*pos > 0 && isspace(*pos))
+				advance();
+			else if (pos[0] == '/' && pos[1] == '/')
+				while (*pos && *pos != '\n')
+					advance();
+			else
+				return;
+		}
+	}
+
+	Token Lexer::lex() {
+		skipbutt();
+
+		const uint32_t startLine = line, startCol = column;
+		const char* start = pos;
+
+		if (*pos <= 0)
+			return make(TokenKind::EndOfFile, "", 0);
+
+		const char c = *pos, n = pos[1];
+
+		if (isalpha(c) || c == '_') {
+			while (*pos > 0 && (isalnum(*pos) || *pos == '_'))
+				advance();
+
+			int i = 0;
+			if (isKeyword(start, (uint32_t)(pos - start), &i))
+				return slice(TokenKind::Keyword, (uint32_t)i);
+			return slice(TokenKind::Identf, 0);
+		}
+
+		if (isdigit(c) || (c == '-' && isdigit(n))) {
+			advance();
+			while (isdigit(*pos))
+				advance();
+
+			if (c == '0' && (*pos == 'x' || *pos == 'X')) {
+				advance();
+				while (isxdigit(*pos))
+					advance();
+				return slice(TokenKind::Int, 0);
+			}
+
+			if (*pos != '.' || !isdigit(pos[1]))
+				return slice(TokenKind::Int, 0);
+
+			advance();
+			while (isdigit(*pos))
+				advance();
+
+			if (*pos != 'f' && *pos != 'F')
+				return slice(TokenKind::Double, 0);
+
+			advance();
+			return slice(TokenKind::Float, 0);
+		}
+
+		switch (c) {
+		case '(': return op(TokenKind::Lpar, 1);
+		case ')': return op(TokenKind::Rpar, 1);
+		case '[': return op(TokenKind::Lbrac, 1);
+		case ']': return op(TokenKind::Rbrac, 1);
+		case ';': return op(TokenKind::Semicolon, 1);
+		case ',': return op(TokenKind::Comma, 1);
+		case '+': return op(TokenKind::Add, 1);
+		case '*': return op(TokenKind::Star, 1);
+		case '/': return op(TokenKind::Div, 1);
+		case '~': return op(TokenKind::Tilde, 1);
+		case '^': return op(TokenKind::Bxor, 1);
+		case '@': return op(TokenKind::At, 1);
+		case '.': return n == '.' && pos[2] == '.' ? op(TokenKind::Ellipsis, 3) : op(TokenKind::Dot, 1);
+		case '-': return n == '>' ? op(TokenKind::Arrow, 2) : op(TokenKind::Sub, 1);
+		case '=': return n == '=' ? op(TokenKind::Eq, 2) : op(TokenKind::Assign, 1);
+		case '!': return n == '=' ? op(TokenKind::Neq, 2) : op(TokenKind::Not, 1);
+		case '<': return n == '=' ? op(TokenKind::Le, 2) : n == '<' ? op(TokenKind::Shl, 2) : op(TokenKind::Lt, 1);
+		case '>': return n == '=' ? op(TokenKind::Ge, 2) : n == '>' ? op(TokenKind::Shr, 2) : op(TokenKind::Gt, 1);
+		case '&': return n == '&' ? op(TokenKind::And, 2) : op(TokenKind::Amp, 1);
+		case '|': return n == '|' ? op(TokenKind::Or, 2) : op(TokenKind::Bor, 1);
+		case ':': return n == ':' ? op(TokenKind::Scope, 2) : op(TokenKind::Colon, 1);
+
+		case '"': {
+			advance();
+			tea::string buffer;
+			while (*pos && *pos != '"') {
+				if (*pos == '\\') {
+					const char* p = pos;
+					buffer += unescape(p);
+					advance((uint32_t)(p - pos) + 1);
+				} else {
+					buffer += *pos;
+					advance();
+				}
+			}
+			if (!*pos)
+				ctx.diag.error({ fsrc, startLine, startCol }, ErrorCode::UnterminatedStringLiteral, "unterminated string");
+			else
+				advance();
+			return make(TokenKind::String, buffer, 1);
+		}
+
+		case '\'': {
+			advance();
+			if (!*pos)
+				ctx.diag.error({ fsrc, startLine, startCol }, ErrorCode::UnterminatedStringLiteral, "unterminated char");
+			const char* p = pos;
+			char value = *p == '\\' ? unescape(p) : *p;
+			if (*pos)
+				advance((uint32_t)(p - pos) + 1);
+			if (*pos != '\'')
+				ctx.diag.error({ fsrc, startLine, startCol }, ErrorCode::InvalidCharacter, "bad char literal");
+			else
+				advance();
+			return make(TokenKind::Char, tea::string(&value, 1), 1);
+		}
+
+		default:
+			ctx.diag.error({ fsrc, startLine, startCol }, ErrorCode::InvalidCharacter, "unexpected character '%c'", c);
+			advance();
+			return lex();
+		}
+	}
+
+} // namespace tea::frontend

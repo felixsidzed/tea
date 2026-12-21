@@ -16,7 +16,7 @@ namespace tea::frontend {
 		Lpar, Rpar, Lbrac, Rbrac,
 
 		// Punctuation
-		Semicolon, Comma, Colon, Dot,
+		Semicolon, Comma, Colon, Dot, Ellipsis,
 
 		// Symbols
 		Scope, At, Assign, Arrow, Tilde, Amp,
@@ -44,30 +44,43 @@ namespace tea::frontend {
 		If, Else, ElseIf, Do, While, For, Break, Continue,
 		Func, Return, End,
 		Var,
-		StdCC, FastCC, CCC, AutoCC,
 		Class//, New
 	};
 	
 	struct Token {
-		TokenKind kind;
-		uint32_t extra; // extra data (keyword kind, if `kind` == TokenKind::Keyword)
+		TokenKind kind = TokenKind::EndOfFile;
+		uint32_t extra = 0;
 
-		// text including length
-		const tea::string text;
+		tea::string text;
 
-		// source location (line and column of the first character)
-		uint32_t line, column;
+		uint32_t line = 0, column = 0;
 
+		Token() = default;
 		Token(TokenKind kind, uint32_t extra, const tea::string& text, uint32_t line, uint32_t column)
 			: kind(kind), extra(extra), text(text), line(line), column(column) {
 		}
 	};
 
-	/// <summary>
-	/// Generates a `tea::vector` of tokens from the provided `source`
-	/// </summary>
-	/// <param name="source">The source code to tokeize</param>
-	/// <returns>The generated vector of tokens</returns>
-	tea::vector<Token> lex(tea::Context& ctx, uint32_t fsrc);
+	class Lexer {
+	public:
+		tea::Context& ctx;
+		
+		uint32_t fsrc;
+		const char* src;
+		const char* pos;
+		uint32_t line = 1, column = 1;
+
+		Token ahead[2];
+		uint32_t count = 0;
+
+		Lexer(tea::Context& ctx, uint32_t fsrc);
+
+		Token lex();
+		void advance(uint32_t n = 1);
+		void skipbutt();
+
+		Token next();
+		const Token& peek(uint32_t n = 0); // n < 2
+	};
 
 } // namespace tea::frontend

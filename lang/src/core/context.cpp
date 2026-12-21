@@ -13,16 +13,16 @@ namespace tea {
 		long size = ftell(file);
 		rewind(file);
 
-		tea::string buf(size, 0);
-		fread(buf.c(), 1, size, file);
+		auto buf = std::make_unique<tea::string>(size, 0);
+		fread(buf->c(), 1, size, file);
 		fclose(file);
 
-		files.emplace(path, buf);
+		files.emplace(path, std::move(buf));
 		return (uint32_t)(files.size - 1);
 	}
 
 	uint32_t SourceManager::loadVirtual(const tea::string& path, tea::string contents) {
-		files.emplace(path, contents);
+		files.emplace(path, std::make_unique<tea::string>(contents));
 		return (uint32_t)(files.size - 1);
 	}
 

@@ -94,7 +94,7 @@ namespace tea {
 		UnexpectedToken,
 		InvalidTokenTypeAttr,
 		UnableToDeduceType,
-		ModuleImportError,
+		ImportError,
 		UndefinedSymbol,
 		ArgumentCountMismatch,
 		TypeMismatch,
