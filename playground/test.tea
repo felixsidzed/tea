@@ -1,11 +1,6 @@
 import "std/io";
 
 public func main() -> int
-	@volatile
-	var y: const int = 67;
-	//y = 333;
-	var x: const int = @consteval(y + @currentline);
-
-	io::print(@embed(@currentfile));
-	return x;
+	@volatile var x = 5;
+	return @alignof(x);
 end

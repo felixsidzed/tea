@@ -62,9 +62,9 @@ namespace tea::mir {
 
 			if (!st->extra) {
 				for (const auto& el : st->body) {
-					uint32_t elSize = getSize(el);
-					if (elSize > alignment)
-						alignment = elSize - 1;
+					uint32_t elsz = getSize(el);
+					if (elsz > alignment)
+						alignment = elsz - 1;
 				}
 			}
 		
@@ -76,6 +76,46 @@ namespace tea::mir {
 
 		default:
 			return 0;
+		}
+	}
+
+	uint32_t Module::getAlignment(const tea::Type* type) const {
+		switch (type->kind) {
+		case TypeKind::Char:
+		case TypeKind::Bool:
+		case TypeKind::Short:
+		case TypeKind::Int:
+		case TypeKind::Float:
+		case TypeKind::Long:
+		case TypeKind::Double:
+		case TypeKind::Pointer:
+		case TypeKind::String:
+		case TypeKind::Function:
+			return getSize(type);
+
+		case TypeKind::Array: {
+			auto* arr = (ArrayType*)type;
+			return getAlignment(arr->elementType);
+		}
+
+		case TypeKind::Struct: {
+			auto* st = (StructType*)type;
+
+			if (st->body.empty() || st->extra)
+				return 1;
+
+			uint32_t alignment = 1;
+			for (const auto& el : st->body) {
+				uint32_t elal = getAlignment(el);
+				if (elal > alignment)
+					alignment = elal;
+			}
+
+			return alignment;
+		}
+
+		default:
+			return 1;
 		}
 	}
 

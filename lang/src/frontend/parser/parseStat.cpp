@@ -27,9 +27,7 @@ namespace tea::frontend {
 			const auto& takeanap = lexer.peek(1);
 			if (takeanap.kind == TokenKind::Identf) {
 				const auto& letyouknowwhatdude = takeanap.text;
-				if (letyouknowwhatdude == "embed")
-					goto parseExprCase;
-				else {
+				if (letyouknowwhatdude == "volatile") { // lmk // smh
 					consume(TokenKind::At);
 					pending.emplace(parseAttr());
 				}
@@ -37,7 +35,6 @@ namespace tea::frontend {
 		}
 
 		if (!is(TokenKind::Keyword)) {
-		parseExprCase:
 			auto expr = parseExpression();
 			consume(TokenKind::Semicolon);
 			return expr;

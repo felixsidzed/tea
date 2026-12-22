@@ -4,14 +4,19 @@
 
 // TODO:	more constant folding
 //			more safety checks
+// !TODO: actually implicitly do what Type::equals expects us to do
 
 namespace tea::mir {
 
 	Instruction* Builder::ret(Value* val) {
 		Instruction* insn = block->body.emplace();
 		insn->op = OpCode::Ret;
-		if (val)
+		Type* expected = ((FunctionType*)block->parent->type)->returnType;
+		if (val) {
+			if (val->type != expected && val->type->equals(expected))
+				val = cast(val, expected, "implicit");
 			insn->operands.push(val);
+		}
 		return insn;
 	}
 
@@ -374,6 +379,20 @@ namespace tea::mir {
 		insn->operands.emplace((Value*)falsy);
 
 		return insn;
+	}
+
+	Value* Builder::getVarArg(Type* type, Value* index, const char* name) {
+		if (index->type->kind != TypeKind::Int)
+			return nullptr;
+
+		Instruction* insn = block->body.emplace();
+		insn->op = OpCode::GetVarArg;
+		insn->operands.emplace(index);
+
+		insn->result = std::make_unique<Value>(ValueKind::Instruction, type);
+		insn->result->name = block->scope.add(name);
+
+		return insn->result.get();
 	}
 
 } // namespace tea::mir

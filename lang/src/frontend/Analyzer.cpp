@@ -506,9 +506,13 @@ namespace tea::frontend {
 			);
 		} break;
 
-		case AST::ExprKind::Attributed:
-			type = visitExpression(((AST::AttrExprNode*)node)->expr.get());
-			break;
+		case AST::ExprKind::Attributed: {
+			AST::AttrExprNode* attr = (AST::AttrExprNode*)node;
+			if (attr->attr == AST::ExprAttribute::Sizeof || attr->attr == AST::ExprAttribute::Alignof)
+				return ctx.types.Long(true, false);
+			else
+				type = visitExpression(attr->expr.get());
+		} break;
 
 		default:
 			#ifdef _DEBUG

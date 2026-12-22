@@ -36,6 +36,8 @@ namespace tea::frontend {
 	static const tea::map<tea::string, ExprAttrDesc<AST::ExprAttribute>> name2exprAttr = {
 		{"embed", {AST::ExprAttribute::Embed, (uint32_t)AST::ExprKind::String + 1}},
 		{"consteval", {AST::ExprAttribute::Consteval, 0}},
+		{"sizeof", {AST::ExprAttribute::Sizeof, 0}},
+		{"alignof", {AST::ExprAttribute::Alignof, 0}},
 	};
 
 	static const tea::map<tea::string, AST::CallingConvention> name2cc = {

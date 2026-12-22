@@ -37,7 +37,7 @@
 	deps = []
 	needs = ["teastd"]
 	build = []
-	run = ["${out} -o build/other/test.o -O2 -v playground/test.tea"]
+	run = ["${out} -o build/other/test.o -O2 -f dump-mir -v playground/test.tea"]
 	options = { std = "c++20" }
 
 [target.teastd]

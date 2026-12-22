@@ -31,7 +31,7 @@ namespace tea::mir {
 		Br, CondBr, Ret, Phi,
 
 		// Functions
-		Call,
+		Call, GetVarArg,
 
 		// Miscellaneous
 		Nop, Cast, Unreachable
@@ -281,6 +281,7 @@ namespace tea::mir {
 		}
 
 		uint32_t getSize(const tea::Type* type) const;
+		uint32_t getAlignment(const tea::Type* type) const;
 		Global* getNamedGlobal(const tea::string& name) const;
 		Function* getNamedFunction(const tea::string& name) const;
 		Function* addFunction(const tea::string& name, tea::FunctionType* ftype);
@@ -308,7 +309,8 @@ namespace tea::mir {
 		Value* gep(Value* ptr, Value* idx, const char* name);
 		Value* call(Value* func, Value* arg, const char* name);
 		Instruction* br(BasicBlock* block, bool change = true);
-		Value* cast(Value* ptr, Type* targetType, const char* name);
+		Value* cast(Value* val, Type* targetType, const char* name);
+		Value* getVarArg(Type* type, Value* index, const char* name);
 		Value* load(Value* ptr, const char* name, bool volat = false);
 		Instruction* store(Value* ptr, Value* val, bool volat = false);
 		Value* binop(OpCode op, Value* lhs, Value* rhs, const char* name);

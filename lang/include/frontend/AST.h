@@ -58,7 +58,9 @@ namespace tea::frontend::AST {
 
 	enum class ExprAttribute : uint32_t {
 		Embed = 1 << 0,
-		Consteval = 1 << 1
+		Consteval = 1 << 1,
+		Sizeof = 1 << 2,
+		Alignof = 1 << 3
 	};
 
 	struct Node {
@@ -147,11 +149,11 @@ namespace tea::frontend::AST {
 			StorageClass vis,
 			const tea::string& name,
 			const tea::vector<std::pair<Type*, tea::string>>& params,
-			Type* retType, bool vararg,
+			Type* returnType, bool vararg,
 			uint32_t line, uint32_t column
 		)
 			: Node(NODE_KIND, line, column, vararg),
-			vis(vis), name(name), returnType(retType), params(params) {}
+			vis(vis), name(name), returnType(returnType), params(params) {}
 	};
 
 	struct ReturnNode : Node {

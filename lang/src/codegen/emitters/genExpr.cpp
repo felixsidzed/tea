@@ -489,6 +489,10 @@ namespace tea {
 			if (attr->attr == AST::ExprAttribute::Consteval)
 				// TODO: force optimize away // ?? consteval but not actually consteval GG // no ur wrong since mir does consteval internally on constant operands // not guranteed btw --//
 				return emitExpression(attr->expr.get(), EmissionFlags::Constant);
+			else if (attr->attr == AST::ExprAttribute::Sizeof)
+				return module->constnum(module->getSize(emitExpression(attr->expr.get())->type), 64, false);
+			else if (attr->attr == AST::ExprAttribute::Alignof)
+				return module->constnum(module->getAlignment(emitExpression(attr->expr.get())->type), 64, false);
 		} break;
 
 		default:
