@@ -87,7 +87,7 @@ namespace tea {
 				mir::Global* g = module->getNamedGlobal(literal->value);
 				if (g) {
 					if (flags.has(EmissionFlags::Constant)) {
-						if (g->initializer)
+						if (g->initializer && g->type->constant) // TODO: should we not allow this on @volatile? since volatile means the value changes without the c0mpiler knowing
 							return g->initializer;
 						else
 							ctx.diag.fatal({ fsrc, literal->line, literal->column }, ErrorCode::NonConstantExpression, "value is not a constant expression");
@@ -125,7 +125,7 @@ namespace tea {
 				}
 			} if (auto* it = locals.find(literal->value)) {
 				if (flags.has(EmissionFlags::Constant)) {
-					if (it->initializer)
+					if (it->initializer && it->allocated->type->getElementType()->constant) // TODO: see line 90
 						return it->initializer;
 					else
 						ctx.diag.fatal({ fsrc, literal->line, literal->column }, ErrorCode::NonConstantExpression, "value is not a constant expression");
@@ -403,8 +403,10 @@ namespace tea {
 			mir::Value* lhs = emitExpression(assign->lhs.get(), EmissionFlags::None, &isRef);
 			mir::Value* rhs = emitExpression(assign->rhs.get());
 
-			if (!isRef || lhs->type->constant)
-				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "cannot assign to a value of type '%s'", lhs->type->str().c());
+			Type* aactualType = lhs->type->getElementType();
+
+			if (!isRef || aactualType->constant)
+				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "cannot assign to a value of type '%s'", aactualType->str().c());
 
 			bool volat = (isRef & 2) != 0;
 			if (assign->compoundOp != 0) {
@@ -419,7 +421,7 @@ namespace tea {
 				}
 			}
 
-			builder.store(lhs, builder.cast(rhs, lhs->type->getElementType(), ""), volat);
+			builder.store(lhs, builder.cast(rhs, aactualType, ""), volat);
 			return lhs;
 		} break;
 
