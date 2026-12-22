@@ -26,7 +26,7 @@ namespace tea::frontend::AST {
 		Ref, Deref, Cast,
 		Array, Index, FieldIndex,
 		Band, Bor, Bxor, Shr, Shl,
-		Assignment
+		Assignment, Attributed
 	};
 
 	enum class StorageClass : uint8_t {
@@ -41,16 +41,24 @@ namespace tea::frontend::AST {
 		Inline = 1 << 0,
 		NoReturn = 1 << 1,
 		Link = 1 << 2,
-
-		_count = 3
 	};
 
 	enum class GVAttribute : uint32_t {
-		ThreadLocal = 1 << 0
+		Volatile = 1 << 1,
+		ThreadLocal = 1 << 0,
+	};
+
+	enum class VariableAttribute : uint32_t {
+		Volatile = 1 << 0,
 	};
 
 	enum class GlobalAttribute : uint32_t {
 		Module = 1 << 0
+	};
+
+	enum class ExprAttribute : uint32_t {
+		Embed = 1 << 0,
+		Consteval = 1 << 1
 	};
 
 	struct Node {
@@ -131,7 +139,7 @@ namespace tea::frontend::AST {
 		tea::string name;
 		Type* returnType;
 		tea::vector<std::pair<Type*, tea::string>> params;
-		tea::vector<std::unique_ptr<struct VariableNode>> variables;
+		tea::vector<std::unique_ptr<struct VariableNode>> variables; // chains latin poetry
 
 		Tree body; // empty for imports
 
@@ -166,7 +174,7 @@ namespace tea::frontend::AST {
 		) : ExpressionNode(ExprKind::Call, _line, _column), callee(std::move(callee)), args(std::move(args)) {}
 	};
 
-	struct VariableNode : Node {
+	struct VariableNode : Node, Attributed<VariableAttribute> {
 		static constexpr NodeKind NODE_KIND = NodeKind::Variable;
 		
 		tea::string name;
@@ -227,7 +235,6 @@ namespace tea::frontend::AST {
 
 		tea::string name;
 		Type* type;
-		StorageClass vis;
 		std::unique_ptr<ExpressionNode> initializer;
 
 		GlobalVariableNode(
@@ -237,8 +244,8 @@ namespace tea::frontend::AST {
 			StorageClass vis,
 			uint32_t line, uint32_t column
 		)
-			: Node(NODE_KIND, line, column),
-			name(name), type(type), vis(vis), initializer(std::move(initializer)) {}
+			: Node(NODE_KIND, line, column, (uint32_t)vis),
+			name(name), type(type), initializer(std::move(initializer)) {}
 	};
 
 	struct UnaryExprNode : ExpressionNode {
@@ -267,14 +274,14 @@ namespace tea::frontend::AST {
 	struct AssignmentNode : ExpressionNode {
 		std::unique_ptr<ExpressionNode> lhs;
 		std::unique_ptr<ExpressionNode> rhs;
-		uint32_t extraOp;
+		uint32_t compoundOp;
 
 		AssignmentNode(
 			std::unique_ptr<ExpressionNode> lhs,
 			std::unique_ptr<ExpressionNode> rhs,
-			uint32_t extraOp,
+			uint32_t compoundOp,
 			uint32_t line, uint32_t column
-		) : ExpressionNode(ExprKind::Assignment, line, column), lhs(std::move(lhs)), rhs(std::move(rhs)), extraOp(extraOp) {}
+		) : ExpressionNode(ExprKind::Assignment, line, column), lhs(std::move(lhs)), rhs(std::move(rhs)), compoundOp(compoundOp) {}
 	};
 
 	struct ArrayNode : ExpressionNode {
@@ -284,6 +291,14 @@ namespace tea::frontend::AST {
 			ExpressionList&& values,
 			uint32_t line, uint32_t column
 		) : ExpressionNode(ExprKind::Array, line, column), values(std::move(values)) {}
+	};
+
+	struct AttrExprNode : ExpressionNode {
+		ExprAttribute attr;
+		std::unique_ptr<ExpressionNode> expr;
+
+		AttrExprNode(ExprAttribute attr, std::unique_ptr<ExpressionNode> expr, uint32_t line, uint32_t column)
+			: ExpressionNode(ExprKind::Attributed, line, column), attr(attr), expr(std::move(expr)) {}
 	};
 
 	struct ForLoopNode : Node {

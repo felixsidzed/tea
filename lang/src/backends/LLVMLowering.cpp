@@ -117,7 +117,7 @@ namespace tea::backend {
 
 			case mir::ValueKind::Function: {
 				const mir::Function* f = (const mir::Function*)g.get();
-				if (!f->hasAttribute(mir::FunctionAttribute::Inline))
+				if (!f->hasattr(mir::FunctionAttribute::Inline))
 					removeDeadBlocks(lowerFunction(f));
 			} break;
 
@@ -212,7 +212,7 @@ namespace tea::backend {
 				LLVMSetGlobalConstant(global, true);
 		}
 
-		if (g->hasAttribute(mir::GVAttribute::ThreadLocal)) {
+		if (g->hasattr(mir::GVAttribute::ThreadLocal)) {
 			LLVMSetThreadLocal(global, true);
 			LLVMSetSection(global, ".tls$BBB");
 		}
@@ -243,7 +243,7 @@ namespace tea::backend {
 			}
 
 		uint32_t LLVMNoReturnAttributeKind = LLVMGetEnumAttributeKindForName("noreturn", 9);
-		if (f->hasAttribute(mir::FunctionAttribute::NoReturn))
+		if (f->hasattr(mir::FunctionAttribute::NoReturn))
 			LLVMAddAttributeAtIndex(func, LLVMAttributeFunctionIndex, LLVMCreateEnumAttribute(C, LLVMNoReturnAttributeKind, 0));
 
 		globalMap[f->name] = func;

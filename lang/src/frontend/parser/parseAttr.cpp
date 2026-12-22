@@ -7,8 +7,14 @@ namespace tea::frontend {
 
 	template<typename E>
 	struct AttrDesc {
-		E e;
+		E kind;
 		std::initializer_list<TypeKind> args;
+	};
+
+	template<typename E>
+	struct ExprAttrDesc {
+		E kind;
+		uint32_t ek; // ebk 🏀🐗 // its +1'd if ek==0 then any ek (ebk 🏀🐗)
 	};
 
 	static const tea::map<tea::string, AttrDesc<AST::FunctionAttribute>> name2fnAttr = {
@@ -19,7 +25,17 @@ namespace tea::frontend {
 	};
 
 	static const tea::map<tea::string, AttrDesc<AST::GVAttribute>> name2gvAttr = {
-		{"threadlocal", {AST::GVAttribute::ThreadLocal, {}} }
+		{"volatile", {AST::GVAttribute::Volatile, {}}},
+		{"threadlocal", {AST::GVAttribute::ThreadLocal, {}}}
+	};
+
+	static const tea::map<tea::string, AttrDesc<AST::VariableAttribute>> name2varAttr = {
+		{"volatile", {AST::VariableAttribute::Volatile, {}}},
+	};
+
+	static const tea::map<tea::string, ExprAttrDesc<AST::ExprAttribute>> name2exprAttr = {
+		{"embed", {AST::ExprAttribute::Embed, (uint32_t)AST::ExprKind::String + 1}},
+		{"consteval", {AST::ExprAttribute::Consteval, 0}},
 	};
 
 	static const tea::map<tea::string, AST::CallingConvention> name2cc = {
@@ -37,8 +53,31 @@ namespace tea::frontend {
 		return attr;
 	}
 
+	std::unique_ptr<AST::ExpressionNode> Parser::parseExprAttr() {
+		Token at = cur();
+		const tea::string& name = consume(TokenKind::Identf).text;
+
+		// ##Fuckmacros ##Fuckgnu
+		// // must be pibby glitching
+		if (name == "currentline") {
+			return make<AST::LiteralNode>(at, AST::ExprKind::Int, std::to_string(at.line));
+		} else if (name == "currentfile") {
+			return make<AST::LiteralNode>(at, AST::ExprKind::String, ctx.sources.pathof(fsrc));
+		} else {
+			auto it = name2exprAttr.find(name);
+			if (!it)
+				ctx.diag.fatal({ fsrc, at.line, at.column }, ErrorCode::InvalidTokenTypeAttr, "'%s' is not a valid attribute", name.c());
+			
+			auto expr = parseExpression();
+			if (it->ek != 0 && (AST::ExprKind)(it->ek - 1) != expr->getEKind())
+				ctx.diag.fatal({ fsrc, at.line, at.column }, ErrorCode::InvalidTokenTypeAttr, "invalid expression inside attributed expression '%s'", name.c());
+
+			return make<AST::AttrExprNode>(at, it->kind, std::move(expr));
+		}
+	}
+
 	void Parser::invalidAttr(const AST::AttributeNode* attr) {
-		ctx.diag.error({ fsrc, attr->line, attr->column }, ErrorCode::InvalidTokenTypeAttr, "'%s' is not a valid attribute", attr->name.c());
+		ctx.diag.fatal({ fsrc, attr->line, attr->column }, ErrorCode::InvalidTokenTypeAttr, "'%s' is not a valid attribute", attr->name.c());
 	}
 
 	template<typename E>
@@ -76,7 +115,7 @@ namespace tea::frontend {
 				else
 					ctx.diag.error({ fsrc, attr->line, attr->column }, ErrorCode::InvalidTokenTypeAttr, "invalid calling convention");
 			} else {
-				node->addattr(it->e, std::move(attr->params));
+				node->addattr(it->kind, std::move(attr->params));
 			}
 		}
 
@@ -110,7 +149,39 @@ namespace tea::frontend {
 				continue;
 			}
 
-			node->addattr(desc.e, std::move(attr->params));
+			node->addattr(desc.kind, std::move(attr->params));
+		}
+		pending.clear();
+	}
+
+	void Parser::applyAttrs(AST::VariableNode* node) {
+		for (auto& attr : pending) {
+			auto it = name2varAttr.find(attr->name);
+			if (!it) {
+				invalidAttr(attr.get());
+				continue;
+			}
+
+			const auto& desc = *it;
+			if (attr->params.size != desc.args.size()) {
+				ctx.diag.error({ fsrc, attr->line, attr->column }, ErrorCode::InvalidTokenTypeAttr, "attribute '%s' expects %zu arguments", attr->name.c(), desc.args.size());
+				continue;
+			}
+
+			bool valid = true;
+			for (size_t i = 0; i < desc.args.size(); ++i) {
+				if (attr->params[i]->type->kind != desc.args.begin()[i]) {
+					valid = false;
+					break;
+				}
+			}
+
+			if (!valid) {
+				ctx.diag.error({ fsrc, attr->line, attr->column }, ErrorCode::InvalidTokenTypeAttr, "invalid argument type for attribute '%s'", attr->name.c());
+				continue;
+			}
+
+			node->addattr(desc.kind, std::move(attr->params));
 		}
 		pending.clear();
 	}

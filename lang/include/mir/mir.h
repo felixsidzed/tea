@@ -12,6 +12,7 @@ namespace tea::mir {
 	using StorageClass = frontend::AST::StorageClass;
 	using CallingConvention = frontend::AST::CallingConvention;
 	using FunctionAttribute = frontend::AST::FunctionAttribute;
+	using VariableAttribute = frontend::AST::VariableAttribute;
 
 	enum class OpCode {
 		// Arithmetic operations
@@ -69,6 +70,8 @@ namespace tea::mir {
 
 		virtual ~Value() = default;
 	};
+
+	typedef tea::vector<mir::Value*> ValueList;
 
 	struct Instruction {
 		OpCode op;
@@ -208,10 +211,10 @@ namespace tea::mir {
 			: Value(ValueKind::Function, type), storage(storage), cc(CallingConvention::Auto), parent(parent) {
 		};
 
-		void clearAttributes() { subclassData = 0; };
-		void addAttribute(FunctionAttribute attr) { subclassData |= (uint32_t)attr; };
-		bool hasAttribute(FunctionAttribute attr) const { return subclassData & (uint32_t)attr; };
-		void removeAttribute(FunctionAttribute attr) { subclassData &= ~(uint32_t)attr; };
+		void clearattrs() { subclassData = 0; };
+		void addattr(FunctionAttribute attr) { subclassData |= (uint32_t)attr; };
+		bool hasattr(FunctionAttribute attr) const { return subclassData & (uint32_t)attr; };
+		void removeattr(FunctionAttribute attr) { subclassData &= ~(uint32_t)attr; };
 
 		BasicBlock* appendBlock(const tea::string& name);
 
@@ -229,10 +232,10 @@ namespace tea::mir {
 			Value(ValueKind::Global, type), initializer(initializer), storage(storage) {
 		}
 
-		void clearAttributes() { subclassData = 0; };
-		void addAttribute(GVAttribute attr) { subclassData |= (uint32_t)attr; };
-		bool hasAttribute(GVAttribute attr) const { return subclassData & (uint32_t)attr; };
-		void removeAttribute(GVAttribute attr) { subclassData &= ~(uint32_t)attr; };
+		void clearattrs() { subclassData = 0; };
+		void addattr(GVAttribute attr) { subclassData |= (uint32_t)attr; };
+		bool hasattr(GVAttribute attr) const { return subclassData & (uint32_t)attr; };
+		void removeattr(GVAttribute attr) { subclassData &= ~(uint32_t)attr; };
 	};
 
 	struct DataLayout {

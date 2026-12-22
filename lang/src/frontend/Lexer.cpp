@@ -8,11 +8,9 @@
 #define op(kind, len) (advance(len), slice(kind, 0))
 
 static const char* keywords[] = {
-	"public", "private",
-	"using", "import",
+	"public", "private", "import",
 	"if", "else", "elseif", "do", "while", "for", "break", "continue",
-	"func", "return", "end",
-	"var",
+	"func", "return", "end", "var",
 	"class"
 };
 

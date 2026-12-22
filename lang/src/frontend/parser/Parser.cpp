@@ -1,6 +1,7 @@
 #include "frontend/Parser.h"
 
 #include "core/map.h"
+#include "frontend/AST.h"
 
 namespace tea::frontend {
 
@@ -60,17 +61,15 @@ namespace tea::frontend {
 			return;
 		}
 
-		if (is(KeywordKind::Using)) {
-			rejectAttrs();
-			parseUsing(tree);
-		} else if (is(KeywordKind::Class)) {
+		if (is(KeywordKind::Class)) {
 			rejectAttrs();
 			tree->emplace(parseClass());
-		} else if (match(KeywordKind::Import))
-			tree->emplace(parseFunction(AST::StorageClass::Public, true));
-		else if (is(KeywordKind::Public) || is(KeywordKind::Private)) {
+		} else if (match(KeywordKind::Import)) {
+			rejectAttrs();
+			parseUsing(tree);
+		} else if (is(KeywordKind::Public) || is(KeywordKind::Private)) {
 			Token at = lexer.next();
-			auto vis = (AST::StorageClass)at.extra;
+			AST::StorageClass vis = (AST::StorageClass)at.extra;
 
 			if (match(KeywordKind::Import))
 				tree->emplace(parseFunction(vis, true));

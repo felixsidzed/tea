@@ -38,9 +38,11 @@ namespace tea::frontend {
 
 		void rejectAttrs();
 		void applyAttrs(AST::FunctionNode* node);
+		void applyAttrs(AST::VariableNode* node);
 		void applyAttrs(AST::GlobalVariableNode* node);
 		std::unique_ptr<AST::AttributeNode> parseAttr();
 		void invalidAttr(const AST::AttributeNode* attr);
+		std::unique_ptr<AST::ExpressionNode> parseExprAttr();
 
 		void parseUsing(AST::Tree* tree);
 		void parseTopLevel(AST::Tree* tree);
@@ -59,11 +61,12 @@ namespace tea::frontend {
 		KeywordKind parseBlock(AST::Tree* body, bool branches = false);
 
 		std::unique_ptr<AST::ExpressionNode> parseAtom();
-		std::unique_ptr<AST::ExpressionNode> parseEmbed(const AST::AttributeNode* attr);
 		std::unique_ptr<AST::ExpressionNode> parsePrimary(bool allowAssignments = true);
 		tea::vector<std::unique_ptr<AST::ExpressionNode>> parseList(TokenKind terminator);
 		std::unique_ptr<AST::ExpressionNode> parseExpression(bool allowAssignments = true);
 		std::unique_ptr<AST::ExpressionNode> parseRhs(int minPrec, std::unique_ptr<AST::ExpressionNode> lhs);
+
+		std::unique_ptr<AST::ExpressionNode> exprAttrEmbed(const AST::AttrExprNode* attr);
 	};
 
 } // tea::frontend

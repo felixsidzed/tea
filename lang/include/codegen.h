@@ -11,8 +11,8 @@ namespace tea {
 	public:
 		enum Flag : uint8_t {
 			None = 0,
-			Constant = 1,
-			Callee = 2,
+			Constant = 1 << 0,
+			Callee = 1 << 1
 		};
 
 		uint8_t value;
@@ -45,8 +45,21 @@ namespace tea {
 
 	class CodeGen {
 		struct Local {
-			mir::Value* allocated;
 			mir::Value* loaded;
+			mir::Value* allocated;
+			mir::Value* initializer;
+
+			 // thanks
+			uint32_t attrs = 0;
+			tea::umap<mir::VariableAttribute, mir::ValueList> attrParams;
+
+			bool hasattr(mir::VariableAttribute attr) const { return attrs & (uint32_t)attr; }
+			void addattr(mir::VariableAttribute attr, mir::ValueList&& params = {}) {
+				attrs |= (uint32_t)attr;
+				if (!params.empty())
+					attrParams[attr] = std::move(params);
+			}
+			const mir::ValueList* getattrparams(mir::VariableAttribute attr) const { return attrParams.find(attr); }
 		};
 
 		tea::Context& ctx;
@@ -80,9 +93,11 @@ namespace tea {
 		void emitBlock(const AST::Tree* tree);
 		void emitVariable(const AST::VariableNode* node);
 		mir::Function* emitFunction(const AST::FunctionNode* node, const tea::string& name);
-		mir::Value* emitExpression(const AST::ExpressionNode* expr, EmissionFlags flags = EmissionFlags::None, bool* asRef = nullptr);
+		//																									   🤫🤫🤫 if ur not 🏀🐗
+		mir::Value* emitExpression(const AST::ExpressionNode* expr, EmissionFlags flags = EmissionFlags::None, uint32_t* asRef = nullptr);
 
 		mir::Value* expr2bool(mir::Value* pred);
+		mir::Value* constEval(const AST::ExpressionNode* node);
 	};
 
 } // namespace tea

@@ -32,7 +32,7 @@ namespace tea {
 		return pred;
 	}
 
-	mir::Value* CodeGen::emitExpression(const AST::ExpressionNode* node, EmissionFlags flags, bool* asRef) {
+	mir::Value* CodeGen::emitExpression(const AST::ExpressionNode* node, EmissionFlags flags, uint32_t* asRef) {
 		switch (node->getEKind()) {
 		case AST::ExprKind::String: {
 			const AST::LiteralNode* literal = (const AST::LiteralNode*)node;
@@ -77,20 +77,24 @@ namespace tea {
 			{
 				mir::Function* f = module->getNamedFunction(literal->value);
 				if (f) {
-					if (!flags.has(EmissionFlags::Callee) && f->hasAttribute(mir::FunctionAttribute::Inline))
+					if (!flags.has(EmissionFlags::Callee) && f->hasattr(mir::FunctionAttribute::Inline))
 						ctx.diag.fatal({ fsrc, literal->line, literal->column }, ErrorCode::BadStatement, "inlined functions may only be called");
 					return f;
 				}
 			}
 
-			if (flags.has(EmissionFlags::Constant))
-				ctx.diag.fatal({ fsrc, literal->line, literal->column }, ErrorCode::NonConstantExpression, "value is not a constant expression");
-
 			{
 				mir::Global* g = module->getNamedGlobal(literal->value);
 				if (g) {
+					if (flags.has(EmissionFlags::Constant)) {
+						if (g->initializer)
+							return g->initializer;
+						else
+							ctx.diag.fatal({ fsrc, literal->line, literal->column }, ErrorCode::NonConstantExpression, "value is not a constant expression");
+					}
+
 					if (asRef) {
-						*asRef = true;
+						*asRef = true + g->hasattr(mir::GVAttribute::Volatile);
 						return g;
 					} else {
 						mir::Value* value = nullptr;
@@ -99,7 +103,7 @@ namespace tea {
 							mir::Value* idx[] = { zero, zero };
 							value = builder.gep(g, idx, 2, "");
 						} else
-							value = builder.load(g, "");
+							value = builder.load(g, "", g->hasattr(mir::GVAttribute::Volatile));
 
 						return value;
 					}
@@ -119,23 +123,28 @@ namespace tea {
 					}
 					i++;
 				}
-			} {
-				if (auto* it = locals.find(literal->value)) {
-					if (asRef) {
-						*asRef = true;
-						return it->allocated;
-					} else {
-						if (!it->loaded) {
-							if (it->allocated->type->getElementType()->kind == TypeKind::Array) {
-								mir::ConstantNumber* zero = module->constnum(0, 32);
-								mir::Value* idx[] = { zero, zero };
-								it->loaded = builder.gep(it->allocated, idx, 2, "");
-							} else
-								it->loaded = builder.load(it->allocated, literal->value.c());
+			} if (auto* it = locals.find(literal->value)) {
+				if (flags.has(EmissionFlags::Constant)) {
+					if (it->initializer)
+						return it->initializer;
+					else
+						ctx.diag.fatal({ fsrc, literal->line, literal->column }, ErrorCode::NonConstantExpression, "value is not a constant expression");
+				}
 
-						}
-						return it->loaded;
+				if (asRef) {
+					*asRef = true + it->hasattr(mir::VariableAttribute::Volatile);
+					return it->allocated;
+				} else {
+					if (!it->loaded) {
+						if (it->allocated->type->getElementType()->kind == TypeKind::Array) {
+							mir::ConstantNumber* zero = module->constnum(0, 32);
+							mir::Value* idx[] = { zero, zero };
+							it->loaded = builder.gep(it->allocated, idx, 2, "");
+						} else
+							it->loaded = builder.load(it->allocated, literal->value.c(), it->hasattr(mir::VariableAttribute::Volatile));
+
 					}
+					return it->loaded;
 				}
 			}
 
@@ -149,7 +158,7 @@ namespace tea {
 			const AST::CallNode* call = (const AST::CallNode*)node;
 			mir::Value* callee = emitExpression(call->callee.get(), EmissionFlags::Callee);
 
-			tea::vector<mir::Value*> args;
+			mir::ValueList args;
 
 			if (self) {
 				args.emplace(self);
@@ -160,7 +169,7 @@ namespace tea {
 				args.emplace(emitExpression(arg.get()));
 
 			// TODO: improve
-			if (callee->kind == mir::ValueKind::Function && ((mir::Function*)callee)->hasAttribute(mir::FunctionAttribute::Inline)) {
+			if (callee->kind == mir::ValueKind::Function && ((mir::Function*)callee)->hasattr(mir::FunctionAttribute::Inline)) {
 				mir::Function* func = (mir::Function*)callee;
 				mir::Function* curFunc = builder.block->parent;
 
@@ -238,7 +247,7 @@ namespace tea {
 
 			} else {
 				mir::Value* call = builder.call(callee, args.data, args.size, "");
-				if (callee->kind == mir::ValueKind::Function && ((mir::Function*)callee)->hasAttribute(mir::FunctionAttribute::Inline))
+				if (callee->kind == mir::ValueKind::Function && ((mir::Function*)callee)->hasattr(mir::FunctionAttribute::Inline))
 					builder.unreachable();
 				return call;
 			}
@@ -250,8 +259,10 @@ namespace tea {
 		case AST::ExprKind::Div: {
 			const AST::BinaryExprNode* be = (const AST::BinaryExprNode*)node;
 
-			mir::Value* lhs = emitExpression(be->lhs.get());
-			mir::Value* rhs = emitExpression(be->rhs.get());
+			EmissionFlags flags2;
+			if (flags.has(EmissionFlags::Constant)) flags2.set(EmissionFlags::Constant);
+			mir::Value* lhs = emitExpression(be->lhs.get(), flags2);
+			mir::Value* rhs = emitExpression(be->rhs.get(), flags2);
 
 			if (flags.has(EmissionFlags::Constant) && (lhs->kind != mir::ValueKind::Constant || rhs->kind != mir::ValueKind::Constant))
 				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::NonConstantExpression, "value is not a constant expression");
@@ -312,7 +323,7 @@ namespace tea {
 		} break;
 
 		case AST::ExprKind::Ref: {
-			bool isRef = false;
+			uint32_t isRef = false;
 			mir::Value* ref = emitExpression(((AST::UnaryExprNode*)node)->value.get(), EmissionFlags::None, &isRef);
 			if (!isRef)
 				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "cannot reference value");
@@ -353,7 +364,7 @@ namespace tea {
 		case AST::ExprKind::Index: {
 			AST::BinaryExprNode* be = (AST::BinaryExprNode*)node;
 
-			tea::vector<mir::Value*> indices;
+			mir::ValueList indices;
 			AST::ExpressionNode* lhs = be->lhs.get();
 
 			while (lhs->getEKind() == AST::ExprKind::Index) {
@@ -378,7 +389,7 @@ namespace tea {
 		case AST::ExprKind::Array: {
 			AST::ArrayNode* arr = (AST::ArrayNode*)node;
 
-			tea::vector<mir::Value*> values;
+			mir::ValueList values;
 			for (const auto& val : arr->values)
 				values.emplace(emitExpression(val.get()));
 
@@ -388,16 +399,17 @@ namespace tea {
 		case AST::ExprKind::Assignment: {
 			AST::AssignmentNode* assign = (AST::AssignmentNode*)node;
 
-			bool isRef = false;
+			uint32_t isRef = false;
 			mir::Value* lhs = emitExpression(assign->lhs.get(), EmissionFlags::None, &isRef);
 			mir::Value* rhs = emitExpression(assign->rhs.get());
 
 			if (!isRef || lhs->type->constant)
 				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "cannot assign to a value of type '%s'", lhs->type->str().c());
 
-			if (assign->extraOp != 0) {
-				mir::Value* cur = builder.load(lhs, "");
-				switch ((TokenKind)assign->extraOp) {
+			bool volat = (isRef & 2) != 0;
+			if (assign->compoundOp != 0) {
+				mir::Value* cur = builder.load(lhs, "", volat);
+				switch ((TokenKind)assign->compoundOp) {
 				case TokenKind::Add: rhs = builder.arithm(mir::OpCode::Add, cur, rhs, ""); break;
 				case TokenKind::Sub: rhs = builder.arithm(mir::OpCode::Sub, cur, rhs, ""); break;
 				case TokenKind::Div: rhs = builder.arithm(mir::OpCode::Div, cur, rhs, ""); break;
@@ -407,7 +419,7 @@ namespace tea {
 				}
 			}
 
-			builder.store(lhs, builder.cast(rhs, lhs->type->getElementType(), ""));
+			builder.store(lhs, builder.cast(rhs, lhs->type->getElementType(), ""), volat);
 			return lhs;
 		} break;
 
@@ -440,7 +452,7 @@ namespace tea {
 
 			const AST::BinaryExprNode* be = (const AST::BinaryExprNode*)node;
 
-			bool isRef = false;
+			uint32_t isRef = false;
 			mir::Value* lhs = emitExpression(be->lhs.get(), EmissionFlags::None, &isRef);
 			if (!isRef)
 				ctx.diag.fatal({ fsrc, be->line, be->column }, ErrorCode::UnableToDeduceType, "cannot index a value of type '%s'", lhs->type->str().c());
@@ -454,10 +466,10 @@ namespace tea {
 				if (field->name == name) {
 					mir::Value* val = builder.gep(lhs, module->constnum(i, 32), "");
 					if (asRef) {
-						*asRef = true;
+						*asRef = true + field->hasattr(mir::GVAttribute::Volatile);
 						return val;
 					} else
-						return builder.load(val, "");
+						return builder.load(val, "", (isRef & 2) != 0);
 				}
 				i++;
 			}
@@ -468,6 +480,13 @@ namespace tea {
 					if (asRef) *asRef = true;
 					return module->getNamedFunction(std::format("{}_{}", st->name, method->name).c_str());
 				}
+		} break;
+
+		case AST::ExprKind::Attributed: {
+			const AST::AttrExprNode* attr = (const AST::AttrExprNode*)node;
+			if (attr->attr == AST::ExprAttribute::Consteval)
+				// TODO: force optimize away // ?? consteval but not actually consteval GG // no ur wrong since mir does consteval internally on constant operands // not guranteed btw --//
+				return emitExpression(attr->expr.get(), EmissionFlags::Constant);
 		} break;
 
 		default:

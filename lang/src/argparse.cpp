@@ -11,7 +11,7 @@ namespace tea::args {
 
 	static const tea::map<tea::string, CompilerFlags::Flag> name2flag = {
 		{"dump-mir", CompilerFlags::DumpMIR},
-		{"dump-final-ir", CompilerFlags::DumpFinalIR}
+		{"dump-fir", CompilerFlags::DumpFinalIR}
 	};
 
 	static void help(const char* exeName) {

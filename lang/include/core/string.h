@@ -81,6 +81,11 @@ namespace tea {
 			}
 		}
 
+		string(const std::string& str) {
+			if (str.size() > TEA_SSO_BUFFER_SIZE) _setlong(str.data(), str.size(), str.size());
+			else _setsso(str.data(), str.size());
+		}
+
 		~string() { _free(); }
 
 		string& operator=(const string& other) {

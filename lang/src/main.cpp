@@ -1,16 +1,18 @@
 #include <filesystem>
 
 #include "argparse.h"
-#include "core/context.h"
 #include "core/tea.h"
+#include "core/context.h"
 
 namespace fs = std::filesystem;
 
+// TODO: lsp mode
 int main(int argc, char** argv) {
 	tea::Context ctx;
 	try {
 		tea::args::Args args = tea::args::parse(ctx, argc, argv);
 
+		ctx.importLookup.emplace("."); // thank you!
 		for (const char* p : args.importLookup)
 			ctx.importLookup.emplace(p);
 

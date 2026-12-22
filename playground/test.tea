@@ -1,14 +1,11 @@
-using "std/io";
-using "std/memory";
+import "std/io";
 
 public func main() -> int
-	var file = io::openf("LICENSE", 5);
+	@volatile
+	var y = 67;
+	y = 333;
+	var x: const int = @consteval(y + @currentline);
 
-	var buffer = (char*)memory::talloc(file.size());
-	file.read(buffer, file.size());
-	io::print(buffer);
-
-	file.close();
-	memory::tteardown();
-	return 0;
+	io::print(@embed(@currentfile));
+	return x;
 end

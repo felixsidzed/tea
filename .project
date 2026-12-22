@@ -20,7 +20,7 @@
 
 [profile.debug]
 	flags = ["-O2", "-g", "-Wall", "-Wextra", "-fcolor-diagnostics"]
-	defines = ["DEBUG", "TEA_VERSION=${package.version}"]
+	defines = ["_DEBUG", "TEA_VERSION=${package.version}"]
 
 [profile.release]
 	flags = ["-O2", "-Wall", "-Wextra", "-fcolor-diagnostics"]
@@ -37,7 +37,7 @@
 	deps = []
 	needs = ["teastd"]
 	build = []
-	run = ["${out} -o build/other/test.o -O2 -I . -v playground/test.tea"]
+	run = ["${out} -o build/other/test.o -O2 -v playground/test.tea"]
 	options = { std = "c++20" }
 
 [target.teastd]

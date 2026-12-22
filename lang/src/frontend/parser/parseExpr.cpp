@@ -1,3 +1,5 @@
+#include "core/tea.h"
+#include "frontend/AST.h"
 #include "frontend/Parser.h"
 
 #include <filesystem>
@@ -133,11 +135,14 @@ namespace tea::frontend {
 
 		case TokenKind::At: {
 			lexer.next();
-			auto attr = parseAttr();
-			if (attr->name == "embed")
-				return parseEmbed(attr.get());
-			invalidAttr(attr.get());
-			return make<AST::LiteralNode>(at, AST::ExprKind::String, "");
+			auto maybeattr = parseExprAttr();
+			if (maybeattr->getEKind() != AST::ExprKind::Attributed)
+				return maybeattr;
+
+			auto attr = (AST::AttrExprNode*)maybeattr.get();
+			if (attr->attr == AST::ExprAttribute::Embed)
+				return exprAttrEmbed(attr);
+			return maybeattr;
 		}
 
 		default:
@@ -148,22 +153,17 @@ namespace tea::frontend {
 	#undef literal
 	#undef unary
 
-	std::unique_ptr<AST::ExpressionNode> Parser::parseEmbed(const AST::AttributeNode* attr) {
-		if (attr->params.size < 1 || attr->params[0]->getEKind() != AST::ExprKind::String) {
-			ctx.diag.error({ fsrc, attr->line, attr->column }, ErrorCode::InvalidTokenTypeAttr, "");
-			return std::make_unique<AST::LiteralNode>(AST::ExprKind::String, "", attr->line, attr->column);
-		}
-
-		const tea::string& path = ((const AST::LiteralNode*)attr->params[0].get())->value;
+	std::unique_ptr<AST::ExpressionNode> Parser::exprAttrEmbed(const AST::AttrExprNode* attr) {
+		const tea::string& path = ((const AST::LiteralNode*)attr->expr.get())->value;
 		for (const auto& lookup : ctx.importLookup) {
 			uint32_t src = ctx.sources.load((fs::path(std::string(lookup)) / path.c()).string().c_str());
-			if (!src)
+			if (src == tea::badid)
 				continue;
 			return std::make_unique<AST::LiteralNode>(AST::ExprKind::String, ctx.sources.contentsof(src), attr->line, attr->column);
 		}
 
-		ctx.diag.error({ fsrc, attr->line, attr->column }, ErrorCode::InvalidTokenTypeAttr, "failed to o");
-		return std::make_unique<AST::LiteralNode>(AST::ExprKind::String, "", attr->line, attr->column);
+		ctx.diag.fatal({ fsrc, attr->line, attr->column }, ErrorCode::InvalidTokenTypeAttr, "could not open file: '%s'", path.c());
+		TEA_UNREACHABLE();
 	}
 
 	tea::vector<std::unique_ptr<AST::ExpressionNode>> Parser::parseList(TokenKind terminator) {

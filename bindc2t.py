@@ -186,9 +186,7 @@ def function(source, node, method=False):
 	if ret is None:
 		return None
 	
-	if method:
-		return f"public import func {name}({', '.join(params)}) -> {ret};"
-	return f"import func {name}({', '.join(params)}) -> {ret};"
+	return f"public import func {name}({', '.join(params)}) -> {ret};"
 
 def constructor(source, node):
 	decl = node.child_by_field_name("declarator")
@@ -300,32 +298,33 @@ def bind(source):
 		print("\n".join(errorsof(tree.root_node, source)))
 		return []
 
-	bindings = []
+	clsBindings = []
+	funcBindings = []
+
 	def walk(node):
 		for child in node.named_children:
 			if child.type == "namespace_definition":
 				walk(child.child_by_field_name("body"))
-			elif child.type == "struct_specifier":
+			elif child.type in ("struct_specifier", "class_specifier"):
 				result = struct(source, child)
-				if result:
-					bindings.append(result)
-			elif child.type == "class_specifier":
-				result = struct(source, child)
-				if result:
-					bindings.append(result)
+				if result: clsBindings.append(result)
 			elif child.type == "declaration":
 				result = function(source, child)
-				if result:
-					bindings.append(result)
+				if result: funcBindings.append(result)
 			elif child.type == "template_declaration":
 				continue
 
-	definitions = [
-		child for child in tree.root_node.named_children
-		if child.type == "function_definition"
-	]
-
 	walk(tree.root_node)
+	
+	bindings = []
+	if clsBindings:
+		bindings.extend(clsBindings)
+		bindings.append("")
+	
+	if funcBindings:
+		bindings.extend(funcBindings)
+		bindings.append("")
+
 	return bindings
 
 def main():
@@ -341,7 +340,7 @@ def main():
 		outputPath.mkdir(parents=True, exist_ok=True)
 		(outputPath / f"{h.stem}.tea").write_text(
 			f'// Auto-generated\n@!module("{h.stem}")\n\n'
-			+ "\n\n".join(caca) + "\n",
+			+ "\n".join(caca),
 			encoding="utf-8",
 			newline="\n"
 		)

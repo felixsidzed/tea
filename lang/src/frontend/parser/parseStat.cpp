@@ -1,3 +1,5 @@
+#include "frontend/AST.h"
+#include "frontend/Lexer.h"
 #include "frontend/Parser.h"
 
 namespace tea::frontend {
@@ -20,19 +22,38 @@ namespace tea::frontend {
 	}
 
 	std::unique_ptr<AST::Node> Parser::parseStat() {
+		if (is(TokenKind::At)) {
+			// TODO: lmk (2)
+			const auto& takeanap = lexer.peek(1);
+			if (takeanap.kind == TokenKind::Identf) {
+				const auto& letyouknowwhatdude = takeanap.text;
+				if (letyouknowwhatdude == "embed")
+					goto parseExprCase;
+				else {
+					consume(TokenKind::At);
+					pending.emplace(parseAttr());
+				}
+			}
+		}
+
 		if (!is(TokenKind::Keyword)) {
+		parseExprCase:
 			auto expr = parseExpression();
 			consume(TokenKind::Semicolon);
 			return expr;
 		}
 
 		switch ((KeywordKind)cur().extra) {
-		case KeywordKind::Var:
-			func->variables.emplace(parseVariable());
+		case KeywordKind::Var: {
+			auto node = parseVariable();
+			applyAttrs(node.get());
+			func->variables.emplace(std::move(node));
 			consume(TokenKind::Semicolon);
 			return nullptr;
+		}
 
 		case KeywordKind::Return: {
+			rejectAttrs();
 			Token at = lexer.next();
 			auto node = make<AST::ReturnNode>(at, parseExpression());
 			consume(TokenKind::Semicolon);
@@ -41,15 +62,18 @@ namespace tea::frontend {
 
 		case KeywordKind::Break:
 		case KeywordKind::Continue: {
+			rejectAttrs();
 			Token at = lexer.next();
 			consume(TokenKind::Semicolon);
 			return std::make_unique<AST::Node>(AST::NodeKind::LoopInterrupt, at.line, at.column, at.extra == (uint32_t)KeywordKind::Continue);
 		}
 
 		case KeywordKind::If:
+			rejectAttrs();
 			return parseIf();
 
 		case KeywordKind::While: {
+			rejectAttrs();
 			Token at = lexer.next();
 			auto node = make<AST::WhileLoopNode>(at, parseCondition());
 			parseBlock(&node->body);
@@ -57,6 +81,7 @@ namespace tea::frontend {
 		}
 
 		case KeywordKind::For:
+			rejectAttrs();
 			return parseFor();
 
 		default:

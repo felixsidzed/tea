@@ -46,43 +46,6 @@ namespace tea::frontend {
 			switch (node->kind) {
 			case AST::NodeKind::Function: {
 				func = (AST::FunctionNode*)node.get();
-
-				// TODO: specify which attribute
-				for (uint32_t attr = 0; attr < (uint32_t)AST::FunctionAttribute::_count; attr++) {
-					AST::ExpressionList* plist = func->attrParams.find((AST::FunctionAttribute)(1 << attr));
-					if (!(func->attrs & (1 << attr)))
-						continue;
-
-					AST::ExpressionList savemebenjaminnetanyahu;
-					if (!plist)
-						plist = &savemebenjaminnetanyahu;
-
-					std::initializer_list<TypeKind> sig;
-					switch ((AST::FunctionAttribute)(1 << attr)) {
-					case AST::FunctionAttribute::Link:
-						sig = { TypeKind::String };
-						break;
-					default:
-						break;
-					}
-
-					if (sig.size() != plist->size) {
-						ctx.diag.fatal({ fsrc, func->line, func->column }, ErrorCode::ArgumentCountMismatch, "argument count mismatch in attribute, expected %u, got %u", sig.size(), plist->size);
-						break;
-					}
-
-					for (uint32_t i = 0; i < sig.size(); i++) {
-						const TypeKind& expected = sig.begin()[i];
-						const Type* got = visitExpression(plist->operator[](i).get());
-						if (got->kind != expected) {
-							ctx.diag.error({ fsrc, func->line, func->column }, ErrorCode::TypeMismatch,
-								"(attribute argument #%u) expected type %s, got %s",
-								i + 1, strtypekind(expected), got->str().c()
-							);
-							break;
-						}
-					}
-				}
 				
 				tea::vector<Type*> params;
 				for (const auto& [ty, _] : func->params)
@@ -131,7 +94,7 @@ namespace tea::frontend {
 				} else
 					gv->type = initType;
 
-				pushsym(gv->name, gv->type, (bool)gv->type->constant, false, false, gv->vis == AST::StorageClass::Public, gv->initializer != nullptr);
+				pushsym(gv->name, gv->type, (bool)gv->type->constant, false, false, (AST::StorageClass)gv->extra == AST::StorageClass::Public, gv->initializer != nullptr);
 			} break;
 
 			case AST::NodeKind::Class: {
@@ -179,9 +142,10 @@ namespace tea::frontend {
 	Analyzer::Symbol* Analyzer::lookup(const tea::string& name) {
 		auto it = scopeHistory.end() - 1;
 		while (true) {
-			for (auto& sym : *it)
+			for (auto& sym : *it) {
 				if (sym.name == name)
 					return &sym;
+			}
 
 			if (it == scopeHistory.begin())
 				break;
@@ -542,6 +506,10 @@ namespace tea::frontend {
 			);
 		} break;
 
+		case AST::ExprKind::Attributed:
+			type = visitExpression(((AST::AttrExprNode*)node)->expr.get());
+			break;
+
 		default:
 			#ifdef _DEBUG
 			fprintf(stderr, "Analyzer: unhandled expression kind %d\n", node->extra);
@@ -557,26 +525,25 @@ namespace tea::frontend {
 		if (node->initializer)
 			initType = visitExpression(node->initializer.get());
 
-		if (node->type) {
+		if (node->type && initType) {
 			if (!node->type->equals(initType)) {
 				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 					"variable initializer type (%s) doesn't match variable type (%s)",
 					initType->str().c(), node->type->str().c()
 				);
-			}
-		} else {
-			if (initType)
-				node->type = initType;
-			else {
-				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::UnableToDeduceType,
-					"variable '%s' declared without a type or initializer",
-					node->name.c()
-				);
 				return;
 			}
+		} else if (!node->type && initType) {
+			node->type = initType;
+		} else if (!node->type && !initType) {
+			ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::UnableToDeduceType,
+				"variable '%s' declared without a type or initializer",
+				node->name.c()
+			);
+			return;
 		}
 
-		pushsym(node->name, node->type, (bool)node->type->constant, false, false, false, node->type != nullptr);
+		pushsym(node->name, node->type, (bool)node->type->constant, false, false, false, true);
 	}
 
 	AST::ReturnNode* Analyzer::findFirstReturn(const AST::Tree& tree) {

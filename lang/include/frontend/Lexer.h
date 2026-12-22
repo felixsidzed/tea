@@ -37,13 +37,11 @@ namespace tea::frontend {
 		EndOfFile
 	};
 
-	enum class KeywordKind {
-		Public, Private,
-		Using, Import,
+	enum class KeywordKind : uint32_t {
+		Public, Private, Import,
 		//Macro,
 		If, Else, ElseIf, Do, While, For, Break, Continue,
-		Func, Return, End,
-		Var,
+		Func, Return, End, Var,
 		Class//, New
 	};
 	

@@ -8,9 +8,9 @@ namespace fs = std::filesystem;
 namespace tea::frontend {
 
 	void Parser::parseUsing(AST::Tree* tree) {
-		Token at = lexer.next();
+		Token at = cur();
 		tea::string moduleName = consume(TokenKind::String).text;
-		std::string fileName(moduleName + ".tea"); // TODO: only append the suffix when missing
+		std::string fileName(moduleName + ".tea"); // TODO: only append the suffix when missing // probably
 
 		uint32_t mfsrc = tea::badid;
 		for (const auto& lookup : ctx.importLookup) {
@@ -20,7 +20,7 @@ namespace tea::frontend {
 		}
 
 		if (mfsrc == tea::badid) {
-			ctx.diag.error({ fsrc, at.line, at.column }, ErrorCode::ImportError, "failed to import module '%s': failed to open file", moduleName.c());
+			ctx.diag.error({ fsrc, at.line, at.column }, ErrorCode::ImportError, "failed to import module '%s': could not to open file", moduleName.c());
 			return;
 		}
 		consume(TokenKind::Semicolon);
@@ -54,7 +54,7 @@ namespace tea::frontend {
 			} else if (AST::nodecast<AST::ClassNode>(node)) {
 				checkMissingPrefix();
 				tree->emplace(std::move(node));
-			}
+			} // R.I.P "why? to like subscribe and hit that bell eat sleep reproduce" (bcbbf4e-663dbd9 @ origin/main)
 		}
 	}
 
