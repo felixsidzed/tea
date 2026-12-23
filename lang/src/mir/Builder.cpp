@@ -9,14 +9,12 @@
 namespace tea::mir {
 
 	Instruction* Builder::ret(Value* val) {
+		val = implicit(((FunctionType*)block->parent->type)->returnType, val);
+
 		Instruction* insn = block->body.emplace();
 		insn->op = OpCode::Ret;
-		Type* expected = ((FunctionType*)block->parent->type)->returnType;
-		if (val) {
-			if (val->type != expected && val->type->equals(expected))
-				val = cast(val, expected, "implicit");
+		if (val)
 			insn->operands.push(val);
-		}
 		return insn;
 	}
 
@@ -133,10 +131,12 @@ namespace tea::mir {
 		if (op < OpCode::Not || op > OpCode::Shr || (rhs && !lhs->type->equals(rhs->type)))
 			return nullptr;
 
+		rhs = implicit(lhs->type, rhs);
+
 		Instruction* insn = block->body.emplace();
 		insn->op = op;
 		insn->operands.emplace(lhs);
-		insn->operands.emplace(rhs);
+		if (rhs) insn->operands.emplace(rhs);
 
 		insn->result = std::make_unique<Value>(ValueKind::Instruction, lhs->type);
 		insn->result->name = block->scope.add(name);
@@ -147,6 +147,8 @@ namespace tea::mir {
 	Value* Builder::arithm(OpCode op, Value* lhs, Value* rhs, const char* name) {
 		if (op < OpCode::Add || op > OpCode::Mod || !lhs->type->equals(rhs->type))
 			return nullptr;
+
+		rhs = implicit(lhs->type, rhs);
 
 		Module* module = block->parent->parent;
 		if (lhs->kind == ValueKind::Constant && rhs->kind == ValueKind::Constant) {
@@ -261,8 +263,8 @@ namespace tea::mir {
 		FunctionType* ft = (FunctionType*)func->type;
 		uint32_t fixedCount = ft->params.size;
 
-		for (uint32_t i = 0; i < n; i++) {
-			if (ft->extra && i >= fixedCount) {
+		if (ft->extra) {
+			for (uint32_t i = fixedCount; i < n; i++) {
 				Type* ty = args[i]->type;
 
 				if (ty->kind == TypeKind::Float)
@@ -272,12 +274,16 @@ namespace tea::mir {
 			}
 		}
 
+		tea::vector<Value*> args2;
+		for (uint32_t i = 0; i < n; i++)
+			args2.emplace(implicit(ft->params[i], args[i]));
+
 		Instruction* insn = block->body.emplace();
 		insn->op = OpCode::Call;
 
 		insn->operands.emplace(func);
 		for (uint32_t i = 0; i < n; i++)
-			insn->operands.emplace(args[i]);
+			insn->operands.emplace(args2[i]);
 
 		Type* retType = ft->returnType;
 		if (retType->kind != TypeKind::Void) {
@@ -393,6 +399,14 @@ namespace tea::mir {
 		insn->result->name = block->scope.add(name);
 
 		return insn->result.get();
+	}
+
+	Value* Builder::implicit(Type* expected, Value* got) {
+		if (!got || got->type == expected || (got->type->kind == expected->kind && got->type->getElementType() == expected->getElementType()))
+			return got;
+		if (expected->equals(got->type))
+			return cast(got, expected, "implicit");
+		return got;
 	}
 
 } // namespace tea::mir

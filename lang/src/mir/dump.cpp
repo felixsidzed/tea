@@ -182,7 +182,6 @@ namespace tea::mir {
 				dump(insn->operands[0]);
 
 				for (uint32_t i = 1; i < insn->operands.size; i++) {
-					putchar(','); putchar(' ');
 					dump(insn->operands[i]);
 				}
 			}

@@ -84,15 +84,21 @@ namespace tea::frontend {
 			case AST::NodeKind::GlobalVariable: {
 				AST::GlobalVariableNode* gv = (AST::GlobalVariableNode*)node.get();
 
-				Type* initType = visitExpression(gv->initializer.get());
-				if (gv->type) {
-					if (!gv->type->equals(initType))
-						ctx.diag.error({ fsrc, gv->line, gv->column }, ErrorCode::TypeMismatch,
-							"global variable initializer type (%s) doesn't match variable type (%s)",
-							initType->str().c(), gv->type->str().c()
-						);
-				} else
-					gv->type = initType;
+				if (gv->initializer) {
+					Type* initType = visitExpression(gv->initializer.get());
+					if (gv->type) {
+						if (!gv->type->equals(initType))
+							ctx.diag.error({ fsrc, gv->line, gv->column }, ErrorCode::TypeMismatch,
+								"global variable initializer type (%s) doesn't match variable type (%s)",
+								initType->str().c(), gv->type->str().c()
+							);
+					} else
+						gv->type = initType;
+				} else if (!gv->type)
+					ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::UnableToDeduceType,
+						"variable '%s' declared without a type or initializer",
+						gv->name.c()
+					);
 
 				pushsym(gv->name, gv->type, (bool)gv->type->constant, false, false, (AST::StorageClass)gv->extra == AST::StorageClass::Public, gv->initializer != nullptr);
 			} break;
@@ -288,7 +294,7 @@ namespace tea::frontend {
 						if (!argType->equals(paramType))
 							ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch,
 								"(argument #%u) expected type %s, got %s",
-								i, paramType->str().c(), argType->str().c()
+								i + 1, paramType->str().c(), argType->str().c()
 							);
 					}
 				}
@@ -378,7 +384,7 @@ namespace tea::frontend {
 
 		case AST::ExprKind::Cast: {
 			Type* rtype = visitExpression(((AST::UnaryExprNode*)node)->value.get());
-			if (node->type->kind == TypeKind::Struct)
+			if (node->type->kind == TypeKind::Struct || rtype->kind == TypeKind::Struct)
 				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::BadStatement,
 					"cannot cast '%s' to '%s'",
 					rtype->str().c(), node->type->str().c()
@@ -423,7 +429,7 @@ namespace tea::frontend {
 					if (valType && !valType->equals(elementType))
 						ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::TypeMismatch, "array element types don't match");
 				}
-				type = ctx.types.Array(elementType, arr->values.size);
+				type = ctx.types.Pointer(elementType);
 			}
 		} break;
 
@@ -477,8 +483,14 @@ namespace tea::frontend {
 					ltype->str().c()
 				);
 
+			auto found = structMap.find(ltype);
+			if (!found) {
+				ctx.diag.error({ fsrc, node->line, node->column }, ErrorCode::InternalError, "struct type is not mapped");
+				break;
+			}
+			AST::ClassNode* cls = *found;
+
 			uint32_t i = 0;
-			AST::ClassNode* cls = *structMap.find(ltype);
 			for (const auto& field : cls->fields) {
 				if (field->name == name) {
 					type = ltype->body[i];
@@ -547,7 +559,11 @@ namespace tea::frontend {
 			return;
 		}
 
-		pushsym(node->name, node->type, (bool)node->type->constant, false, false, false, true);
+		Type* aactualType = node->type;
+		if (aactualType->kind == TypeKind::Array)
+			aactualType = ctx.types.Pointer(aactualType->getElementType());
+
+		pushsym(node->name, aactualType, (bool)node->type->constant, false, false, false, true);
 	}
 
 	AST::ReturnNode* Analyzer::findFirstReturn(const AST::Tree& tree) {

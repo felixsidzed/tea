@@ -2,7 +2,6 @@
 
 #include "core/tea.h"
 #include "frontend/AST.h"
-#include "mir/mir.h"
 
 namespace tea {
 
@@ -44,7 +43,7 @@ namespace tea {
 				structMap[cls->type] = cls;
 
 				for (const auto& method : cls->methods)
-					emitFunction(method.get(), std::format("{}_{}", cls->type->name, method->name).c_str());
+					emitFunction(method.get(), std::format("{}::{}", cls->type->name, method->name).c_str());
 			} break;
 
 			case AST::NodeKind::Attribute: {

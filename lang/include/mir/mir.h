@@ -320,6 +320,8 @@ namespace tea::mir {
 		Value* gep(Value* ptr, Value** indicies, uint32_t n, const char* name);
 		Value* icmp(ICmpPredicate pred, Value* lhs, Value* rhs, const char* name);
 		Value* fcmp(FCmpPredicate pred, Value* lhs, Value* rhs, const char* name);
+	private:
+		Value* implicit(Type* expected, Value* got);
 	};
 
 } // namespace tea::mir

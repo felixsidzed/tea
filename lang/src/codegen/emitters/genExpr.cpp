@@ -87,7 +87,7 @@ namespace tea {
 				mir::Global* g = module->getNamedGlobal(literal->value);
 				if (g) {
 					if (flags.has(EmissionFlags::Constant)) {
-						if (g->initializer && g->type->constant) // TODO: should we not allow this on @volatile? since volatile means the value changes without the c0mpiler knowing
+						if (g->initializer && g->type->getElementType()->constant) // TODO: should we not allow this on @volatile? since volatile means the value changes without the c0mpiler knowing
 							return g->initializer;
 						else
 							ctx.diag.fatal({ fsrc, literal->line, literal->column }, ErrorCode::NonConstantExpression, "value is not a constant expression");
@@ -98,7 +98,7 @@ namespace tea {
 						return g;
 					} else {
 						mir::Value* value = nullptr;
-						if (g->type->kind == TypeKind::Array) {
+						if (g->type->getElementType()->kind == TypeKind::Array) {
 							mir::ConstantNumber* zero = module->constnum(0, 32);
 							mir::Value* idx[] = { zero, zero };
 							value = builder.gep(g, idx, 2, "");
@@ -387,7 +387,7 @@ namespace tea {
 
 			mir::ValueList values;
 			for (const auto& val : arr->values)
-				values.emplace(emitExpression(val.get()));
+				values.emplace(emitExpression(val.get(), flags));
 
 			return module->constarr(arr->type->getElementType(), values.data, values.size);
 		} break;
@@ -476,7 +476,7 @@ namespace tea {
 				if (method->name == name) {
 					if (flags.has(EmissionFlags::Callee)) self = lhs;
 					if (asRef) *asRef = true;
-					return module->getNamedFunction(std::format("{}_{}", st->name, method->name).c_str());
+					return module->getNamedFunction(std::format("{}::{}", st->name, method->name).c_str());
 				}
 		} break;
 

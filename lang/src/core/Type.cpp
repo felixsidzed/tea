@@ -29,42 +29,40 @@ namespace tea {
 	}
 
 	FunctionType* TypeTable::Function(Type* returnType, const tea::vector<Type*>& params, bool vararg) {
-		size_t hash = std::hash<Type*>()(returnType);
-		for (auto* param : params)
-			hash ^= std::hash<Type*>()(param) + 0x9e3779b9 + (hash << 6) + (hash >> 2);
-		hash ^= (size_t)vararg;
-
-		if (auto it = funcTypes.find(hash))
+		FunctionType ft(returnType, params, vararg);
+		if (auto it = funcTypes.find(ft))
 			return it->get();
 
-		auto type = std::make_unique<FunctionType>(returnType, params, vararg);
+		auto type = std::make_unique<FunctionType>(ft);
 		auto result = type.get();
 
-		funcTypes[hash] = std::move(type);
+		funcTypes[ft] = std::move(type);
 
 		return result;
 	}
 
 	ArrayType* TypeTable::Array(Type* elementType, uint32_t size, bool constant) {
-		return allocate<ArrayType>(elementType, size, constant);
-	}
-
-	StructType* TypeTable::Struct(Type** body, uint32_t n, const tea::string& name, bool packed) {
-		size_t hash = 1469598103934665603ull;
-		const char* c = name;
-		while (*c)
-			hash = (hash ^ (uint8_t)*c++) * 1099511628211ull;
-		for (uint32_t i = 0; i < n; i++)
-			hash = (hash ^ (uintptr_t)body[i]) * 1099511628211ull;
-		hash = (hash ^ (uint8_t)packed) * 1099511628211ull;
-
-		if (auto it = structTypes.find(hash))
+		ArrayType at(elementType, size, constant);
+		if (auto it = arrayTypes.find(at))
 			return it->get();
 
-		auto type = std::make_unique<StructType>(body, n, name, packed);
+		auto type = std::make_unique<ArrayType>(at);
 		auto result = type.get();
 
-		structTypes[hash] = std::move(type);
+		arrayTypes[at] = std::move(type);
+
+		return result;
+	}
+
+	StructType* TypeTable::Struct(Type** body, uint32_t n, const tea::string& name, StructKind kind) {
+		StructType st(body, n, name, kind);
+		if (auto it = structTypes.find(st))
+			return it->get();
+
+		auto type = std::make_unique<StructType>(st);
+		auto result = type.get();
+
+		structTypes[st] = std::move(type);
 		usertypes[name] = result;
 
 		return result;
@@ -196,7 +194,7 @@ namespace tea {
 			else if (tok == "signed")
 				sign = true;
 			else if (tok != "*") {
-				tea::string t = { tok.c_str(), (uint32_t)tok.size() };
+				const tea::string& t = tok;
 
 				auto builtin = name2kind.find(t);
 				if (builtin != name2kind.end())
@@ -257,7 +255,7 @@ namespace tea {
 			else
 				result += "void)(";
 
-			for (uint32_t i = 0; i < ftype->params.size; ++i) {
+			for (uint32_t i = 0; i < ftype->params.size; i++) {
 				if (i > 0) result += ", ";
 				result += ftype->params[i]->str().c();
 			}
@@ -321,6 +319,8 @@ namespace tea {
 		else if (isFloat() && other->isFloat())
 			return fpRank(kind) <= fpRank(other->kind);
 		else if (kind == TypeKind::Pointer && other->kind == TypeKind::Pointer) {
+			if (getElementType()->kind == TypeKind::Void || other->getElementType()->kind == TypeKind::Void)
+				return true;
 			if (!constant)
 				return getElementType()->equals(other->getElementType());
 			return false;
@@ -347,5 +347,22 @@ namespace tea {
 		else if (other->kind == TypeKind::String && kind == TypeKind::Pointer)
 			return getElementType()->kind == TypeKind::Char;
 		return kind == other->kind;
+	}
+
+	void TypeTable::renameStruct(StructType* type, const tea::string& newName) {
+		if (type->name == newName)
+			return;
+
+		auto it = structTypes.find(*type);
+		if (!it || it->get() != type)
+			return;
+
+		auto owner = std::move(*it);
+		structTypes.erase(*type);
+		usertypes.erase(type->name);
+
+		type->name = newName;
+		structTypes[*type] = std::move(owner);
+		usertypes[newName] = type;
 	}
 }

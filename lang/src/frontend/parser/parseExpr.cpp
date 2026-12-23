@@ -147,8 +147,8 @@ namespace tea::frontend {
 
 		default:
 			unexpected();
+			TEA_UNREACHABLE();
 		}
-		return nullptr;
 	}
 	#undef literal
 	#undef unary

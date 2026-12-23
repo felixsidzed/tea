@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <llvm-c/Types.h>
 
+#include "core/Type.h"
 #include "core/tea.h"
 
 #include "llvm-c/Core.h"
@@ -182,7 +183,7 @@ namespace tea::backend {
 					body.emplace(lowerType(el));
 
 				ty = LLVMStructCreateNamed(C, st->name);
-				LLVMStructSetBody(ty, body.data, body.size, st->extra);
+				LLVMStructSetBody(ty, body.data, body.size, st->getSKind() == StructKind::Packed);
 			}
 			return ty;
 		}
@@ -193,15 +194,12 @@ namespace tea::backend {
 
 	void LLVMLowering::lowerGlobal(const mir::Global* g) {
 		LLVMValueRef global;
-		if (g->linkName)
-			global = LLVMAddGlobal(M, lowerType(((const PointerType*)g->type)->pointee), g->linkName);
-		else {
-			// :eyes:
-			std::string linkName = g->name;
-			for (size_t p = 0; (p = linkName.find("::", p)) != std::string::npos; p += 1)
-				linkName.replace(p, 2, "_");
-			global = LLVMAddGlobal(M, lowerType(((const PointerType*)g->type)->pointee), linkName.c_str());
-		}
+		std::string linkName = g->linkName ? g->linkName : g->name;
+		// :eyes:
+		for (size_t p = 0; (p = linkName.find("::", p)) != std::string::npos; p += 1)
+			linkName.replace(p, 2, "_");
+		LLVMTypeRef gtype = lowerType(((const PointerType*)g->type)->pointee);
+		global = LLVMAddGlobal(M, gtype, linkName.c_str());
 
 		if (g->storage == mir::StorageClass::Private)
 			LLVMSetLinkage(global, LLVMPrivateLinkage);
@@ -210,7 +208,8 @@ namespace tea::backend {
 			LLVMSetInitializer(global, lowerValue(g->initializer));
 			if (g->initializer->kind == mir::ValueKind::Constant && g->initializer->subclassData == (uint32_t)mir::ConstantKind::String)
 				LLVMSetGlobalConstant(global, true);
-		}
+		} else
+			LLVMSetInitializer(global, LLVMConstNull(gtype));
 
 		if (g->hasattr(mir::GVAttribute::ThreadLocal)) {
 			LLVMSetThreadLocal(global, true);
@@ -389,10 +388,27 @@ namespace tea::backend {
 				break;
 
 			case mir::OpCode::GetElementPtr: {
-				LLVMValueRef ptr = lowerValue(insn.operands[0]);
-				LLVMTypeRef ptrty = lowerType(insn.operands[0]->type->getElementType());
+				LLVMValueRef ptr = nullptr;
+				LLVMTypeRef ptrty = nullptr;
+				const mir::Value* base = insn.operands[0];
+
+				// lmk
+				if (base->kind == mir::ValueKind::Constant && base->subclassData == (uint32_t)mir::ConstantKind::Array) {
+					mir::ConstantArray* arr = (mir::ConstantArray*)base;
+
+					ptrty = lowerType(arr->type);
+					ptr = LLVMAddGlobal(M, ptrty, "");
+					LLVMSetInitializer(ptr, lowerValue(base));
+					LLVMSetGlobalConstant(ptr, true);
+					LLVMSetLinkage(ptr, LLVMPrivateLinkage);
+				} else {
+					ptr = lowerValue(base);
+					ptrty = lowerType(base->type->getElementType());
+				}
 
 				tea::vector<LLVMValueRef> indices;
+				if (base->kind == mir::ValueKind::Constant && base->subclassData == (uint32_t)mir::ConstantKind::Array)
+					indices.emplace(LLVMConstInt(LLVMInt32TypeInContext(C), 0, false));
 				for (uint32_t i = 1; i < insn.operands.size; i++)
 					indices.emplace(lowerValue(insn.operands[i]));
 

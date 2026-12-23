@@ -36,10 +36,17 @@ namespace tea::frontend {
 		} else {
 			tea::string name = at.text;
 			tea::string last = at.text;
-			while (last == "const" || last == "signed" || last == "unsigned") {
-				last = consume(TokenKind::Identf).text;
-				name += " ";
-				name += last;
+			while (true) {
+				if (last == "const" || last == "signed" || last == "unsigned") {
+					last = consume(TokenKind::Identf).text;
+					name += " ";
+					name += last;
+				} else if (match(TokenKind::Scope)) {
+					name += "::";
+					last = consume(TokenKind::Identf).text;
+					name += last;
+				} else
+					break;
 			}
 
 			type = ctx.types.get(name);

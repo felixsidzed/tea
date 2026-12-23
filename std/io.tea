@@ -3,6 +3,7 @@
 
 class File
 	public var handle: long;
+	public import func valid() -> bool;
 	public import func size() -> unsigned long;
 	public import func seek(int offset, int whence) -> long;
 	public import func read(char* buf, unsigned long n) -> unsigned long;

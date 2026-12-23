@@ -1,5 +1,6 @@
 #include "mir/mir.h"
 
+#include "core/Type.h"
 #include "frontend/AST.h"
 
 namespace tea::mir {
@@ -60,7 +61,7 @@ namespace tea::mir {
 			uint32_t size = 0;
 			uint32_t alignment = 0;
 
-			if (!st->extra) {
+			if (st->getSKind() == StructKind::Packed) {
 				for (const auto& el : st->body) {
 					uint32_t elsz = getSize(el);
 					if (elsz > alignment)
@@ -93,15 +94,14 @@ namespace tea::mir {
 		case TypeKind::Function:
 			return getSize(type);
 
+		
 		case TypeKind::Array: {
-			auto* arr = (ArrayType*)type;
-			return getAlignment(arr->elementType);
+			return getAlignment(((ArrayType*)type)->elementType);
 		}
 
 		case TypeKind::Struct: {
-			auto* st = (StructType*)type;
-
-			if (st->body.empty() || st->extra)
+			StructType* st = (StructType*)type;
+			if (st->body.empty() || st->getSKind() == StructKind::Packed)
 				return 1;
 
 			uint32_t alignment = 1;

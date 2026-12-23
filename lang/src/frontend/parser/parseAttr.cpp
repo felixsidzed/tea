@@ -139,7 +139,7 @@ namespace tea::frontend {
 			}
 
 			bool valid = true;
-			for (size_t i = 0; i < desc.args.size(); ++i) {
+			for (size_t i = 0; i < desc.args.size(); i++) {
 				if (attr->params[i]->type->kind != desc.args.begin()[i]) {
 					valid = false;
 					break;
@@ -171,7 +171,7 @@ namespace tea::frontend {
 			}
 
 			bool valid = true;
-			for (size_t i = 0; i < desc.args.size(); ++i) {
+			for (size_t i = 0; i < desc.args.size(); i++) {
 				if (attr->params[i]->type->kind != desc.args.begin()[i]) {
 					valid = false;
 					break;

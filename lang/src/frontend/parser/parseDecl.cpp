@@ -51,8 +51,12 @@ namespace tea::frontend {
 				fn->body.clear();
 				fn->variables.clear();
 				tree->emplace(std::move(node));
-			} else if (AST::nodecast<AST::ClassNode>(node)) {
+			} else if (auto cls = AST::nodecast<AST::ClassNode>(node)) {
 				checkMissingPrefix();
+
+				ctx.types.renameStruct(cls->type, *prefix + "::" + cls->type->name); // 🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫🤫
+				for (const auto& method : cls->methods)
+					method->body.clear();
 				tree->emplace(std::move(node));
 			} // R.I.P "why? to like subscribe and hit that bell eat sleep reproduce" (bcbbf4e-663dbd9 @ origin/main)
 		}
@@ -89,7 +93,7 @@ namespace tea::frontend {
 		tea::vector<Type*> body;
 		for (const auto& field : node->fields)
 			body.emplace(field->type);
-		node->type = ctx.types.Struct(body.data, body.size, name);
+		node->type = ctx.types.Struct(body.data, body.size, name, StructKind::None);
 
 		for (const auto& method : node->methods)
 			method->params.emplace_front(ctx.types.Pointer(node->type), "this");

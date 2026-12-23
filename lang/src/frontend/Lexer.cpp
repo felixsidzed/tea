@@ -9,6 +9,7 @@
 
 static const char* keywords[] = {
 	"public", "private", "import",
+	//"macro",
 	"if", "else", "elseif", "do", "while", "for", "break", "continue",
 	"func", "return", "end", "var",
 	"class"

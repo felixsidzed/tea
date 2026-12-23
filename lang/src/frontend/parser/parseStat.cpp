@@ -22,6 +22,9 @@ namespace tea::frontend {
 	}
 
 	std::unique_ptr<AST::Node> Parser::parseStat() {
+		if (match(TokenKind::Semicolon))
+			return nullptr;
+
 		if (is(TokenKind::At)) {
 			// TODO: lmk (2)
 			const auto& takeanap = lexer.peek(1);

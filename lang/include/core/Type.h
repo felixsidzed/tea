@@ -14,6 +14,10 @@ namespace tea {
 		Pointer, Function, Array, Struct
 	};
 
+	enum class StructKind : uint8_t {
+		None, Packed, Tuple
+	};
+
 	struct Type;
 	struct ArrayType;
 	struct StructType;
@@ -23,15 +27,15 @@ namespace tea {
 	class TypeTable {
 	public:
 		tea::vector<std::unique_ptr<Type>> types;
-		// TODO: use map with custom std::hasher
-		tea::umap<size_t, std::unique_ptr<StructType>> structTypes;
-		tea::umap<size_t, std::unique_ptr<FunctionType>> funcTypes;
+		tea::map<ArrayType, std::unique_ptr<ArrayType>> arrayTypes;
+		tea::map<StructType, std::unique_ptr<StructType>> structTypes;
+		tea::map<FunctionType, std::unique_ptr<FunctionType>> funcTypes;
 
 		Type* get(const tea::string& name);
 
 		PointerType* Pointer(Type* pointee, bool constant = false);
 		ArrayType* Array(Type* elementType, uint32_t size, bool constant = false);
-		StructType* Struct(Type** body, uint32_t n, const tea::string& name, bool packed = false);
+		StructType* Struct(Type** body, uint32_t n, const tea::string& name, StructKind kind);
 		FunctionType* Function(Type* returnType, const tea::vector<Type*>& params, bool vararg = false);
 
 		Type* Void(bool constant = false);
@@ -43,6 +47,8 @@ namespace tea {
 		Type* Long(bool constant = false, bool sign = true);
 		Type* Char(bool constant = false, bool sign = true);
 		Type* Short(bool constant = false, bool sign = true);
+
+		void renameStruct(StructType* type, const tea::string& newName);
 
 	private:
 		Type* primitive(TypeKind kind, bool constant = false, bool sign = true);
@@ -96,8 +102,19 @@ namespace tea {
 			params(params) {
 			extra = vararg;
 		}
-	};
 
+		bool operator==(const FunctionType& other) const {
+			if (extra != other.extra || !returnType->equals(other.returnType) || params.size != other.params.size)
+				return false;
+
+			for (size_t i = 0; i < params.size; i++) {
+				if (params[i] != other.params[i])
+					return false;
+			}
+
+			return true;
+		}
+	};
 
 	struct ArrayType : Type {
 		Type* elementType;
@@ -107,15 +124,82 @@ namespace tea {
 			elementType(elementType) {
 			extra = size;
 		}
+
+		bool operator==(const ArrayType& other) const {
+        	return extra == other.extra && constant == other.constant && elementType->equals(other.elementType);
+	    }
 	};
 
 	struct StructType : Type {
 		tea::string name;
 		tea::vector<Type*> body;
 
-		StructType(Type** body, uint32_t n, const tea::string& name, bool packed)
+		StructType(Type** body, uint32_t n, const tea::string& name, StructKind sk)
 			: Type(TypeKind::Struct), name(name), body(body, n) {
-			extra = packed;
+			extra = (uint32_t)sk;
+		}
+
+		StructKind getSKind() const { return (StructKind)extra; }
+		void setSKind(StructKind sk) { extra = (uint32_t)sk; }
+
+		bool operator==(const StructType& other) const {
+			if (name != other.name || extra != other.extra || body.size != other.body.size)
+				return false;
+
+			for (size_t i = 0; i < body.size; i++) {
+				if (!body[i]->equals(other.body[i]))
+					return false;
+			}
+
+			return true;
+		}
+	};
+}
+
+namespace std {
+	template<>
+	struct hash<tea::FunctionType> {
+		size_t operator()(const tea::FunctionType& t) const noexcept {
+			size_t h = 1469598103934665603ull;
+
+			h = (h ^ hash<tea::Type*>{}(t.returnType)) * 1099511628211ull;
+
+			for (const auto& p : t.params)
+				h = (h ^ hash<tea::Type*>{}(p)) * 1099511628211ull;
+
+			h = (h ^ hash<size_t>{}(t.params.size)) * 1099511628211ull;
+			h = (h ^ hash<bool>{}(t.extra)) * 1099511628211ull;
+
+			return h;
+		}
+	};
+
+	template<>
+	struct hash<tea::ArrayType> {
+		size_t operator()(const tea::ArrayType& t) const noexcept {
+			size_t h = 1469598103934665603ull;
+
+			h = (h ^ hash<tea::Type*>{}(t.elementType)) * 1099511628211ull;
+			h = (h ^ hash<uint32_t>{}(t.extra)) * 1099511628211ull;
+
+			return h;
+		}
+	};
+
+	template<>
+	struct hash<tea::StructType> {
+		size_t operator()(const tea::StructType& t) const noexcept {
+			size_t h = 1469598103934665603ull;
+
+			h = (h ^ hash<tea::string>{}(t.name)) * 1099511628211ull;
+
+			for (const auto& p : t.body)
+				h = (h ^ hash<tea::Type*>{}(p)) * 1099511628211ull;
+
+			h = (h ^ hash<size_t>{}(t.body.size)) * 1099511628211ull;
+			h = (h ^ hash<tea::StructKind>{}(t.getSKind())) * 1099511628211ull;
+
+			return h;
 		}
 	};
 }

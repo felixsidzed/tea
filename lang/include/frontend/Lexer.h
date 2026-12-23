@@ -42,7 +42,7 @@ namespace tea::frontend {
 		//Macro,
 		If, Else, ElseIf, Do, While, For, Break, Continue,
 		Func, Return, End, Var,
-		Class//, New
+		Class
 	};
 	
 	struct Token {
