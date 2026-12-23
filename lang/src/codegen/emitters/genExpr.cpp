@@ -135,16 +135,12 @@ namespace tea {
 					*asRef = true + it->hasattr(mir::VariableAttribute::Volatile);
 					return it->allocated;
 				} else {
-					if (!it->loaded) {
-						if (it->allocated->type->getElementType()->kind == TypeKind::Array) {
-							mir::ConstantNumber* zero = module->constnum(0, 32);
-							mir::Value* idx[] = { zero, zero };
-							it->loaded = builder.gep(it->allocated, idx, 2, "");
-						} else
-							it->loaded = builder.load(it->allocated, literal->value.c(), it->hasattr(mir::VariableAttribute::Volatile));
-
-					}
-					return it->loaded;
+					if (it->allocated->type->getElementType()->kind == TypeKind::Array) {
+						mir::ConstantNumber* zero = module->constnum(0, 32);
+						mir::Value* idx[] = { zero, zero };
+						return builder.gep(it->allocated, idx, 2, "");
+					} else
+						return builder.load(it->allocated, literal->value.c(), it->hasattr(mir::VariableAttribute::Volatile));
 				}
 			}
 

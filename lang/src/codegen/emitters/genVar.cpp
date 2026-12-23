@@ -19,7 +19,6 @@ namespace tea {
 		}
 
 		locals[node->name] = {
-			.loaded = nullptr,
 			.allocated = allocated,
 			.initializer = init,
 			.attrs = node->attrs,

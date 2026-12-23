@@ -45,7 +45,6 @@ namespace tea {
 
 	class CodeGen {
 		struct Local {
-			mir::Value* loaded;
 			mir::Value* allocated;
 			mir::Value* initializer;
 
