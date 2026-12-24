@@ -1,6 +1,7 @@
 #include "codegen.h"
 
 #include "core/tea.h"
+#include "frontend/AST.h"
 
 namespace tea {
 
@@ -15,6 +16,10 @@ namespace tea {
 
 			case AST::NodeKind::Expression:
 				emitExpression((const AST::ExpressionNode*)node.get());
+				break;
+
+			case AST::NodeKind::Variable:
+				emitVariable((AST::VariableNode*)node.get());
 				break;
 
 			case AST::NodeKind::If: {
@@ -160,8 +165,12 @@ namespace tea {
 				breakTarget = nullptr;
 			} break;
 
+			case AST::NodeKind::BlockNode:
+				emitBlock(&((AST::BlockNode*)node.get())->body);
+				break;
+
 			default:
-				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "unknown statement %d", node->kind);
+				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "unhandled statement kind %d", node->kind);
 			}
 		}
 

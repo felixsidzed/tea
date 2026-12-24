@@ -179,9 +179,9 @@ namespace tea::mir {
 			printf("%s ", opcodeName[(uint32_t)insn->op]);
 		
 			if (insn->operands.size > 0) {
-				dump(insn->operands[0]);
-
-				for (uint32_t i = 1; i < insn->operands.size; i++) {
+				for (uint32_t i = 0; i < insn->operands.size; i++) {
+					if (i)
+						fputs(", ", stdout);
 					dump(insn->operands[i]);
 				}
 			}

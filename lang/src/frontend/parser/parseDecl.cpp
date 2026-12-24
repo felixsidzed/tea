@@ -49,7 +49,6 @@ namespace tea::frontend {
 
 				fn->name = *prefix + "::" + fn->name;
 				fn->body.clear();
-				fn->variables.clear();
 				tree->emplace(std::move(node));
 			} else if (auto cls = AST::nodecast<AST::ClassNode>(node)) {
 				checkMissingPrefix();
@@ -106,10 +105,10 @@ namespace tea::frontend {
 		tea::string name = consume(TokenKind::Identf).text;
 		auto [vararg, params] = parseParams();
 
-		Type* returnType = nullptr;
-		if (match(TokenKind::Arrow))
+		Type* returnType;
+		if (match(TokenKind::Arrow)) {
 			returnType = parseType();
-		else if (isImport)
+		}else if (isImport)
 			unexpected();
 
 		auto node = make<AST::FunctionNode>(at, vis, name, params, returnType, vararg);

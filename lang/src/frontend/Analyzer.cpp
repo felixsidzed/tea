@@ -61,9 +61,6 @@ namespace tea::frontend {
 				for (const auto& [ty, name] : func->params)
 					pushsym(name, ty, false, false, false, false, true);
 
-				for (const auto& var : func->variables)
-					visitVariable(var.get());
-
 				Type* retty = func->returnType;
 				if (!retty) {
 					if (auto* ret = findFirstReturn(func->body))
@@ -137,7 +134,7 @@ namespace tea::frontend {
 			} break;
 
 			default:
-				ctx.diag.warn({ fsrc, node->line, node->column }, "unhandled root statement kind %d in Analyzer\n", node->kind);
+				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "unhandled root statement kind %d", node->kind);
 				break;
 			}
 		}
@@ -182,6 +179,10 @@ namespace tea::frontend {
 			visitExpression((AST::ExpressionNode*)node);
 			break;
 
+		case AST::NodeKind::Variable:
+			visitVariable((AST::VariableNode*)node);
+			break;
+
 		case AST::NodeKind::If: {
 			AST::IfNode* ifNode = (AST::IfNode*)node;
 			visitExpression(ifNode->pred.get());
@@ -221,10 +222,12 @@ namespace tea::frontend {
 			visitBlock(loop->body, true);
 		} break;
 
+		case AST::NodeKind::BlockNode:
+			visitBlock(((AST::BlockNode*)node)->body);
+			break;
+
 		default:
-			#ifdef _DEBUG
-			fprintf(stderr, "Analyzer: unhandled statement kind %d\n", node->kind);
-			#endif
+			ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "unhandled statement kind %d", node->kind);
 			break;
 		}
 	}
@@ -527,9 +530,7 @@ namespace tea::frontend {
 		} break;
 
 		default:
-			#ifdef _DEBUG
-			fprintf(stderr, "Analyzer: unhandled expression kind %d\n", node->extra);
-			#endif
+			ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "unhandled expression kind %d", node->extra);
 			break;
 		}
 		node->type = type;

@@ -385,11 +385,11 @@ namespace tea::plat {
 			LARGE_INTEGER c;
 			if (!freq) { QueryPerformanceFrequency(&c); freq = c.QuadPart; }
 			QueryPerformanceCounter(&c);
-			return (c.QuadPart / freq) * 1000000000ull + (c.QuadPart % freq) * 1000000000ull / freq;
+			return (c.QuadPart / freq) * 1000000000uLL + (c.QuadPart % freq) * 1000000000uLL / freq;
 		#else
 			long ts[2];
 			syscall(SYS_clock_gettime, 1, (long)ts);
-			return ts[0] * 1000000000ull + ts[1];
+			return ts[0] * 1000000000uLL + ts[1];
 		#endif
 	}
 
@@ -397,7 +397,7 @@ namespace tea::plat {
 		#if TEA_WINDOWS
 			Sleep((DWORD)((ns + 999999) / 1000000));
 		#else
-			long ts[2] = { (long)(ns / 1000000000ull), (long)(ns % 1000000000ull) };
+			long ts[2] = { (long)(ns / 1000000000uLL), (long)(ns % 1000000000uLL) };
 			syscall(SYS_nanosleep, (long)ts);
 		#endif
 	}

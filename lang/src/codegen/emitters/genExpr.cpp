@@ -492,7 +492,7 @@ namespace tea {
 		} break;
 
 		default:
-			ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "unknown expression %d", node->extra);
+			ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "unhandled expression kind %d", node->extra);
 			TEA_UNREACHABLE();
 		}
 

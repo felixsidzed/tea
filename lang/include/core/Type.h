@@ -160,15 +160,15 @@ namespace std {
 	template<>
 	struct hash<tea::FunctionType> {
 		size_t operator()(const tea::FunctionType& t) const noexcept {
-			size_t h = 1469598103934665603ull;
+			size_t h = 1469598103934665603uLL;
 
-			h = (h ^ hash<tea::Type*>{}(t.returnType)) * 1099511628211ull;
+			h = (h ^ hash<tea::Type*>{}(t.returnType)) * 1099511628211uLL;
 
 			for (const auto& p : t.params)
-				h = (h ^ hash<tea::Type*>{}(p)) * 1099511628211ull;
+				h = (h ^ hash<tea::Type*>{}(p)) * 1099511628211uLL;
 
-			h = (h ^ hash<size_t>{}(t.params.size)) * 1099511628211ull;
-			h = (h ^ hash<bool>{}(t.extra)) * 1099511628211ull;
+			h = (h ^ hash<size_t>{}(t.params.size)) * 1099511628211uLL;
+			h = (h ^ hash<bool>{}(t.extra)) * 1099511628211uLL;
 
 			return h;
 		}
@@ -177,10 +177,10 @@ namespace std {
 	template<>
 	struct hash<tea::ArrayType> {
 		size_t operator()(const tea::ArrayType& t) const noexcept {
-			size_t h = 1469598103934665603ull;
+			size_t h = 1469598103934665603uLL;
 
-			h = (h ^ hash<tea::Type*>{}(t.elementType)) * 1099511628211ull;
-			h = (h ^ hash<uint32_t>{}(t.extra)) * 1099511628211ull;
+			h = (h ^ hash<tea::Type*>{}(t.elementType)) * 1099511628211uLL;
+			h = (h ^ hash<uint32_t>{}(t.extra)) * 1099511628211uLL;
 
 			return h;
 		}
@@ -189,15 +189,15 @@ namespace std {
 	template<>
 	struct hash<tea::StructType> {
 		size_t operator()(const tea::StructType& t) const noexcept {
-			size_t h = 1469598103934665603ull;
+			size_t h = 1469598103934665603uLL;
 
-			h = (h ^ hash<tea::string>{}(t.name)) * 1099511628211ull;
+			h = (h ^ hash<tea::string>{}(t.name)) * 1099511628211uLL;
 
 			for (const auto& p : t.body)
-				h = (h ^ hash<tea::Type*>{}(p)) * 1099511628211ull;
+				h = (h ^ hash<tea::Type*>{}(p)) * 1099511628211uLL;
 
-			h = (h ^ hash<size_t>{}(t.body.size)) * 1099511628211ull;
-			h = (h ^ hash<tea::StructKind>{}(t.getSKind())) * 1099511628211ull;
+			h = (h ^ hash<size_t>{}(t.body.size)) * 1099511628211uLL;
+			h = (h ^ hash<tea::StructKind>{}(t.getSKind())) * 1099511628211uLL;
 
 			return h;
 		}

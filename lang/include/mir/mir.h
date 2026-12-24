@@ -157,10 +157,10 @@ namespace tea::mir {
 			uint8_t bits = getBitwidth();
 			uint64_t val = value.i;
 			if (bits < 64) {
-				if (val & (1ull << (bits - 1)))
-					val |= (~0ull << bits);
+				if (val & (1uLL << (bits - 1)))
+					val |= (~0uLL << bits);
 				else
-					val &= ((1ull << bits) - 1);
+					val &= ((1uLL << bits) - 1);
 			}
 			return (int64_t)val;
 		}

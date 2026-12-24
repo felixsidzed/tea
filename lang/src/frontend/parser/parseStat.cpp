@@ -47,9 +47,8 @@ namespace tea::frontend {
 		case KeywordKind::Var: {
 			auto node = parseVariable();
 			applyAttrs(node.get());
-			func->variables.emplace(std::move(node));
 			consume(TokenKind::Semicolon);
-			return nullptr;
+			return std::move(node);
 		}
 
 		case KeywordKind::Return: {
@@ -83,6 +82,14 @@ namespace tea::frontend {
 		case KeywordKind::For:
 			rejectAttrs();
 			return parseFor();
+
+		case KeywordKind::Do: {
+			rejectAttrs();
+			Token at = lexer.next();
+			auto node = make<AST::BlockNode>(at);
+			parseBlock(&node->body);
+			return node;
+		}
 
 		default:
 			unexpected();

@@ -12,7 +12,7 @@ namespace tea::frontend::AST {
 		Function, Return,
 		Expression, Call,
 		Variable, GlobalVariable,
-		If, Else, ElseIf,
+		If, Else, ElseIf, BlockNode,
 		WhileLoop, ForLoop, LoopInterrupt,
 		Class, Attribute
 	};
@@ -141,7 +141,6 @@ namespace tea::frontend::AST {
 		tea::string name;
 		Type* returnType;
 		tea::vector<std::pair<Type*, tea::string>> params;
-		tea::vector<std::unique_ptr<struct VariableNode>> variables; // chains latin poetry
 
 		Tree body; // empty for imports
 
@@ -329,6 +328,14 @@ namespace tea::frontend::AST {
 
 		ClassNode(uint32_t line, uint32_t column)
 			: Node(NODE_KIND, line, column) {}
+	};
+
+	struct BlockNode : Node {
+		static constexpr NodeKind NODE_KIND = NodeKind::BlockNode;
+
+		Tree body;
+
+		BlockNode(uint32_t line, uint32_t column) : Node(NODE_KIND, line, column) {}
 	};
 
 	template<typename T>

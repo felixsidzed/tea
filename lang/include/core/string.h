@@ -213,9 +213,9 @@ namespace std {
 	struct hash<tea::string> {
 		size_t operator()(const tea::string& s) const noexcept {
 			const char* d = s.c();
-			size_t h = 1469598103934665603ull;
+			size_t h = 1469598103934665603uLL;
 			for (size_t i = 0; i < s.length(); i++)
-				h = (h ^ (uint8_t)d[i]) * 1099511628211ull;
+				h = (h ^ (uint8_t)d[i]) * 1099511628211uLL;
 			return h;
 		}
 	};

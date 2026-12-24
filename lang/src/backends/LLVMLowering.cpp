@@ -383,9 +383,21 @@ namespace tea::backend {
 				if (insn.extra & 1) LLVMSetVolatile(store, true);
 			} break;
 
-			case mir::OpCode::Alloca:
+			case mir::OpCode::Alloca: {
+				LLVMBasicBlockRef oldblock = LLVMGetInsertBlock(builder);
+				LLVMBasicBlockRef entry = LLVMGetEntryBasicBlock(LLVMGetBasicBlockParent(oldblock));
+
+				LLVMValueRef first = LLVMGetFirstInstruction(entry);
+				if (first)
+					LLVMPositionBuilderBefore(builder, first);
+				else
+					LLVMPositionBuilderAtEnd(builder, entry);
+
 				result = LLVMBuildAlloca(builder, lowerType(((const PointerType*)insn.result->type)->pointee), insn.result->name);
+
+				LLVMPositionBuilderAtEnd(builder, oldblock);
 				break;
+			}
 
 			case mir::OpCode::GetElementPtr: {
 				LLVMValueRef ptr = nullptr;

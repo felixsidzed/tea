@@ -64,12 +64,12 @@ namespace tea {
 					break;
 
 				default:
-					ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "unknown root statement %d", node->kind);
+					ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "unhandled root statement kind %d", node->kind);
 				}
 			} break;
 
 			default:
-				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "unknown root statement %d", node->kind);
+				ctx.diag.fatal({ fsrc, node->line, node->column }, ErrorCode::BadStatement, "unhandled root statement kind %d", node->kind);
 			}
 		}
 
@@ -109,8 +109,6 @@ namespace tea {
 		builder.block = f->appendBlock("entry");
 		curParams = &node->params;
 
-		for (const auto& var : node->variables)
-			emitVariable(var.get());
 		emitBlock(&node->body);
 
 		if (!builder.block->getTerminator()) {

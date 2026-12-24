@@ -1,18 +1,6 @@
 import "std/io";
 import "std/memory";
 
-public func main() -> int
-	var caca: io::File = io::openf("../!WORK.md", 3);
-	if (!caca.valid()) do
-		io::print("failed to open file\n");
-		return 1;
-	end
-
-	var buf: char* = memory::talloc(caca.size());
-	caca.read(buf, caca.size());
-	io::print(buf);
-
-	memory::tteardown();
-	caca.close();
-	return 0;
+public func main() -> (int, int)
+	return 0, 0;
 end
